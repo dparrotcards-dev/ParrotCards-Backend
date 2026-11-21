@@ -4,6 +4,25 @@ import { ENV } from '../../config/env';
 import { CardInterpretation } from '../../models/CardInterpretation';
 import { IAstronomicalPlacement } from '../../types';
 
+export interface EnergyCodeData {
+  title: string;
+  titleHindi?: string;
+  cosmicVector: string;
+  bijaTrigger: string;
+  affirmation: string;
+  affirmationHindi?: string;
+  powerColor: string;
+}
+
+export interface HindiInterpretationData {
+  title?: string;
+  superpower?: string;
+  challenges?: string;
+  shadowSelf?: string;
+  soulPurpose?: string;
+  affirmation?: string;
+}
+
 export interface CardInterpretationOutput {
   sovereignAvatarPhrase?: string;
   deeperExplanation: string;
@@ -12,6 +31,13 @@ export interface CardInterpretationOutput {
   practicalAction: string;
   isAiGenerated: boolean;
   demographicLens?: string;
+  superpower?: string;
+  challenges?: string;
+  shadowSelf?: string;
+  soulPurpose?: string;
+  energyCode?: EnergyCodeData;
+  synergy?: string;
+  hindiInterpretation?: HindiInterpretationData;
 }
 
 export interface DemographicContext {
@@ -248,6 +274,23 @@ export class GeminiService {
         practicalAction: cached.practicalAction,
         isAiGenerated: cached.isAiGenerated,
         demographicLens: demographic.lifeStage,
+        superpower: cached.superpower,
+        challenges: cached.challenges,
+        shadowSelf: cached.shadowSelf,
+        soulPurpose: cached.soulPurpose,
+        energyCode: cached.energyCode
+          ? {
+              title: cached.energyCode.title || 'The Cosmic Architect',
+              titleHindi: cached.energyCode.titleHindi || 'गतिमान निर्माता',
+              cosmicVector: cached.energyCode.cosmicVector || 'COSMIC-VECTOR',
+              bijaTrigger: cached.energyCode.bijaTrigger || 'AUM',
+              affirmation: cached.energyCode.affirmation || 'I align with the infinite cosmic order.',
+              affirmationHindi: cached.energyCode.affirmationHindi,
+              powerColor: cached.energyCode.powerColor || 'Gold & White',
+            }
+          : undefined,
+        synergy: cached.synergy,
+        hindiInterpretation: cached.hindiInterpretation,
       };
     }
 
@@ -271,6 +314,13 @@ export class GeminiService {
           reflectionPrompt: aiResult.reflectionPrompt,
           dharmaConnection: aiResult.dharmaConnection,
           practicalAction: aiResult.practicalAction,
+          superpower: aiResult.superpower,
+          challenges: aiResult.challenges,
+          shadowSelf: aiResult.shadowSelf,
+          soulPurpose: aiResult.soulPurpose,
+          energyCode: aiResult.energyCode,
+          synergy: aiResult.synergy,
+          hindiInterpretation: aiResult.hindiInterpretation,
           isAiGenerated: true,
         });
         return aiResult;
@@ -298,6 +348,13 @@ export class GeminiService {
       reflectionPrompt: fallback.reflectionPrompt,
       dharmaConnection: fallback.dharmaConnection,
       practicalAction: fallback.practicalAction,
+      superpower: fallback.superpower,
+      challenges: fallback.challenges,
+      shadowSelf: fallback.shadowSelf,
+      soulPurpose: fallback.soulPurpose,
+      energyCode: fallback.energyCode,
+      synergy: fallback.synergy,
+      hindiInterpretation: fallback.hindiInterpretation,
       isAiGenerated: false,
     });
 
@@ -360,33 +417,74 @@ Respond strictly in JSON format with two keys:
     userName: string,
     demographic: DemographicContext
   ): Promise<CardInterpretationOutput> {
-    const prompt = `You are the Vedic wisdom engine for Parrot Cards.
-Provide a deep, personalized card reading for ${userName}.
-Card: "${cardTitle}" (${cardKey}) - Theme: ${cardTheme}.
-Demographic Lens: ${demographic.lifeStage} (${demographic.age != null ? demographic.age + ' years old' : 'unspecified age'}, Gender: ${demographic.gender || 'unspecified'}).
-Demographic Focus: ${demographic.lensDescription}.
+    const cosmicVector = `${placement.signName ? placement.signName.slice(0, 3).toUpperCase() : 'VEC'}-${
+      placement.deg != null ? placement.deg.toFixed(2) : '10'
+    }° // ${placement.nak ? placement.nak.slice(0, 3).toUpperCase() : 'NAK'}-${placement.pada || 1} // ${
+      placement.navamshaSignName ? placement.navamshaSignName.slice(0, 2).toUpperCase() : 'D9'
+    }-D9`;
 
-Astronomical Chart Facts for this point in their birth chart:
-- Sign: ${placement.signName || 'Unknown'} (Sign index: ${placement.sign})
-- House: ${placement.house || 'First House'}
-- Degree: ${placement.deg != null ? placement.deg.toFixed(2) : 'Exact'}°
-- House Lord (Dispositor): ${placement.houseLord || 'Natural Ruler'}
-- Navamsha Rashi (D9): ${placement.navamshaSignName || 'Harmonic D9'}
+    const prompt = `You are the master Vedic Archetype Engine for "Parrot Cards".
+Translate high-precision Jyotish mathematical telemetry into an intuitive, deep, modular archetype card for ${userName}.
+
+Card Details:
+- Name: "${cardTitle}" (${cardKey}) - Theme: ${cardTheme}
+- Demographic Lens: ${demographic.lifeStage} (${demographic.age != null ? demographic.age + ' years old' : 'unspecified age'}, Gender: ${demographic.gender || 'unspecified'})
+
+Astrological Coordinates:
+- Sign: ${placement.signName || 'Unknown'} (${placement.sign != null ? placement.sign : '—'})
+- House: ${placement.house ? `${placement.house}th House` : 'Lagna (1st House)'}
+- Longitude / Degree: ${placement.deg != null ? `${placement.deg.toFixed(2)}°` : 'Exact'}
 - Nakshatra: ${placement.nak || 'Cosmic'} (Pada ${placement.pada || 1}, Lord: ${placement.lord || 'Self'})
-- Nadi Amsa Ruler (D150): ${placement.ruler || placement.nadi || 'Sacred Harmonic'}
-- Sovereign Status: ${placement.isSovereign ? 'Yes (Atma Karaka / Sovereign Point)' : 'Harmonic Alignment'}
+- Navamsha (D9): ${placement.navamshaSignName || (placement.navamshaSign != null ? `Sign ${placement.navamshaSign + 1}` : 'Harmonic')}
+- House Lord: ${placement.houseLord || 'Ruler'}
+- Karaka: ${placement.kar?.name || (placement.isSovereign ? 'Atma Karaka' : 'Karmic Indicator')}
 
-Respond with STRICT JSON containing:
+Generate a comprehensive reading applying the 6 canonical Parrot Cards lenses in English and Hindi.
+Respond ONLY with strict valid JSON with the following schema:
 {
+  "energyCode": {
+    "title": "A striking archetype title in English (e.g. 'The Kinetic Architect', 'The Sovereign Crucible', 'The Royal Sentinel', 'The Master Tactician')",
+    "titleHindi": "Archetype title in Hindi (e.g. 'गतिमान निर्माता', 'परम रस-साधक', 'दुर्ग-रक्षक / सेनापति')",
+    "cosmicVector": "${cosmicVector}",
+    "bijaTrigger": "A traditional Vedic seed syllable/mantra associated with this planetary frequency (e.g. 'DRAAM', 'SHREEM', 'KLEEM', 'KRAAM', 'AIM')",
+    "affirmation": "A powerful 1-sentence sovereign affirmation in English",
+    "affirmationHindi": "1-sentence sovereign affirmation in Hindi",
+    "powerColor": "2-3 evocative power colors (e.g. 'Royal Crimson & Gold', 'Obsidian & Gold', 'Emerald & Saffron')"
+  },
+  "superpower": "A compelling description of the seeker's supreme innate gift, soul talent, and highest capacity when operating through this placement.",
+  "challenges": "Specific karmic hurdles, testing grounds, friction points, and subconscious traps they must overcome.",
+  "shadowSelf": "Hidden unconscious coping patterns, blindspots, and toxic loops they tend to fall into under stress.",
+  "soulPurpose": "The ultimate spiritual intent and divine reason why the soul chose this specific placement in this lifetime.",
+  "synergy": "How this archetype interacts dynamically with connected placements (e.g. aspects, navamsha resonance, or conjunctions).",
+  "hindiInterpretation": {
+    "superpower": "Superpower description in Hindi (सरल, प्रभावशाली हिंदी)",
+    "challenges": "Challenges description in Hindi",
+    "shadowSelf": "Shadow Self description in Hindi",
+    "soulPurpose": "Soul Purpose description in Hindi"
+  },
   "sovereignAvatarPhrase": "A poetic 4-6 word moniker connecting this placement to the seeker",
   "deeperExplanation": "2-3 rich paragraphs explaining how this astronomical placement influences their path through their specific demographic lens (${demographic.lifeStage})",
-  "reflectionPrompt": "One piercing, transformative self-inquiry question grounded in their current life stage",
+  "reflectionPrompt": "One transformative, piercing self-inquiry question grounded in their current life stage",
   "dharmaConnection": "A concise paragraph explaining how this connects to their Purushartha purpose",
-  "practicalAction": "One concrete grounded action they can practice today"
+  "practicalAction": "One concrete grounded ritual or behavioral action they can practice today"
 }`;
 
     const text = await this.executeGenerateContent(prompt, 0.65, 12000);
     const parsed = this.cleanAndParseJson<any>(text) || {};
+
+    const defaultEnergyCode: EnergyCodeData = {
+      title: parsed.energyCode?.title || `The ${cardTitle} Archetype`,
+      titleHindi: parsed.energyCode?.titleHindi || 'दिव्य ऊर्जा-प्रतीक',
+      cosmicVector: parsed.energyCode?.cosmicVector || cosmicVector,
+      bijaTrigger: parsed.energyCode?.bijaTrigger || 'AUM',
+      affirmation:
+        parsed.energyCode?.affirmation ||
+        'I anchor divine wisdom and align with my highest sovereign path.',
+      affirmationHindi:
+        parsed.energyCode?.affirmationHindi ||
+        'मैं अपने दिव्य सामर्थ्य को पहचानकर सर्वोच्च आत्म-ज्ञान में स्थित होता हूँ।',
+      powerColor: parsed.energyCode?.powerColor || 'Celestial Gold & Indigo',
+    };
 
     return {
       sovereignAvatarPhrase: parsed.sovereignAvatarPhrase || `The Weaver of ${placement.signName || cardTitle}`,
@@ -394,6 +492,28 @@ Respond with STRICT JSON containing:
       reflectionPrompt: parsed.reflectionPrompt || 'What is this placement asking you to surrender or claim?',
       dharmaConnection: parsed.dharmaConnection || 'Aligns your natural action with your higher spiritual purpose.',
       practicalAction: parsed.practicalAction || 'Take 5 minutes in silent contemplation today.',
+      superpower:
+        parsed.superpower ||
+        'Innate discernment, strategic resilience, and the capacity to transmute complex challenges into spiritual mastery.',
+      challenges:
+        parsed.challenges ||
+        'Overcoming internal doubt, avoiding premature exhaustion, and maintaining balance during unexpected cycles.',
+      shadowSelf:
+        parsed.shadowSelf ||
+        'Defensive isolation, over-analyzing emotional needs, and resisting support when pressure mounts.',
+      soulPurpose:
+        parsed.soulPurpose ||
+        'To pioneer conscious mastery in your domain, turning karmic inheritance into an empowering sanctuary for others.',
+      energyCode: defaultEnergyCode,
+      synergy:
+        parsed.synergy ||
+        `Resonates with your ${placement.navamshaSignName || 'Navamsha'} harmonic and strengthens your sovereign foundation.`,
+      hindiInterpretation: parsed.hindiInterpretation || {
+        superpower: 'अलौकिक आंतरिक सामर्थ्य, रणनीतिक सोच और विषम परिस्थितियों में भी सही मार्ग चुनने की अद्भुत क्षमता।',
+        challenges: 'संदेह और अनिश्चितता के क्षणों में धैर्य बनाए रखना और अनावश्यक ऊर्जा व्यय से बचना।',
+        shadowSelf: 'कठिन समय में स्वयं को अलग-थलग कर लेना या भावनाओं को व्यक्त करने में संकोच करना।',
+        soulPurpose: 'अपने अनुभवों और ज्ञान से स्वयं को और समाज को सशक्त व स्वतंत्र बनाना।',
+      },
       isAiGenerated: true,
       demographicLens: demographic.lifeStage,
     };
@@ -412,6 +532,69 @@ Respond with STRICT JSON containing:
     const nak = placement.nak ? `within the lunar mansion of ${placement.nak}` : '';
     const ruler = placement.ruler ? `governed by the subtle rhythm of ${placement.ruler}` : '';
     const lord = placement.houseLord ? `disposed by ${placement.houseLord}` : '';
+    const cosmicVector = `${placement.signName ? placement.signName.slice(0, 3).toUpperCase() : 'VEC'}-${
+      placement.deg != null ? placement.deg.toFixed(2) : '10'
+    }° // ${placement.nak ? placement.nak.slice(0, 3).toUpperCase() : 'NAK'}-${placement.pada || 1} // ${
+      placement.navamshaSignName ? placement.navamshaSignName.slice(0, 2).toUpperCase() : 'D9'
+    }-D9`;
+
+    const keyLower = cardKey.toLowerCase();
+    let title = 'The Sovereign Architect';
+    let titleHindi = 'संप्रभु निर्माता';
+    let bija = 'AUM';
+    let powerColor = 'Solar Gold & Obsidian';
+
+    if (keyLower.includes('sun')) {
+      title = 'The Solar Sovereign';
+      titleHindi = 'सूर्य प्रभुत्व';
+      bija = 'HRAAM';
+      powerColor = 'Solar Gold & Royal Crimson';
+    } else if (keyLower.includes('moon')) {
+      title = 'The Cosmic Oracle';
+      titleHindi = 'चंद्र अंतर्दृष्टि';
+      bija = 'SHRAAM';
+      powerColor = 'Silver & Pearl White';
+    } else if (keyLower.includes('mars')) {
+      title = 'The Royal Sentinel';
+      titleHindi = 'दुर्ग-रक्षक / सेनापति';
+      bija = 'KRAAM';
+      powerColor = 'Crimson & Polished Copper';
+    } else if (keyLower.includes('mercury')) {
+      title = 'The Kinetic Architect';
+      titleHindi = 'गतिमान निर्माता';
+      bija = 'BRAAM';
+      powerColor = 'Emerald & Mercury Green';
+    } else if (keyLower.includes('jupiter')) {
+      title = 'The Master Tactician';
+      titleHindi = 'दिव्य रणनीतिकार';
+      bija = 'GRAAM';
+      powerColor = 'Golden Topaz & Amber';
+    } else if (keyLower.includes('venus')) {
+      title = 'The Sovereign Crucible';
+      titleHindi = 'परम रस-साधक';
+      bija = 'DRAAM';
+      powerColor = 'Rose Quartz & Diamond White';
+    } else if (keyLower.includes('saturn')) {
+      title = 'The Timeless Commander';
+      titleHindi = 'काल-विजेता';
+      bija = 'PRAAM';
+      powerColor = 'Obsidian & Midnight Blue';
+    } else if (keyLower.includes('rahu')) {
+      title = 'The Eclipse Catalyst';
+      titleHindi = 'माया-भंजक';
+      bija = 'BHRAAM';
+      powerColor = 'Smoky Quartz & Electric Violet';
+    } else if (keyLower.includes('ketu')) {
+      title = 'The Void Alchemist';
+      titleHindi = 'मोक्ष-संकेतक';
+      bija = 'SRAAM';
+      powerColor = 'Sacred Ash & Indigo';
+    } else if (keyLower.includes('lagna')) {
+      title = 'The Inception Vanguard';
+      titleHindi = 'चेतना-उद्भव';
+      bija = 'AUM';
+      powerColor = 'Prismatic White & Gold';
+    }
 
     return {
       sovereignAvatarPhrase: `The Awakened Flame of ${sign}`,
@@ -419,6 +602,27 @@ Respond with STRICT JSON containing:
       reflectionPrompt: `How can you honor both your natural impulse in ${sign} and the higher sovereign duty calling you forward in this stage of life?`,
       dharmaConnection: `This card directly fuels your Purushartha alignment by transmuting personal experience into enduring, honorable contribution.`,
       practicalAction: `Acknowledge one genuine sovereign action in this domain today with quiet inner conviction.`,
+      superpower: `Magnifies your instinctive authority and capacity to establish equilibrium even amidst chaotic external tides.`,
+      challenges: `Guarding against fatigue from absorbing ungrounded friction, and maintaining strict discernment over what merits your sacred attention.`,
+      shadowSelf: `Suppression of authentic vulnerability, masking internal unease behind rigid composure or intellectual detachment.`,
+      soulPurpose: `To anchor sovereign balance in this world, proving that true power arises not from domination, but from absolute spiritual alignment.`,
+      energyCode: {
+        title,
+        titleHindi,
+        cosmicVector,
+        bijaTrigger: bija,
+        affirmation: `I stand centered in my sovereign truth, turning every circumstance into an altar of conscious elevation.`,
+        affirmationHindi: `मैं अपने आत्म-सत्य में सुदृढ़ खड़ा हूँ और प्रत्येक परिस्थिति को आत्म-विकास का माध्यम बनाता हूँ।`,
+        powerColor,
+      },
+      synergy: `Harmonizes with ${placement.houseLord || 'your ruler'} and directs evolutionary prana through your Navamsha (${placement.navamshaSignName || 'D9'}).`,
+      hindiInterpretation: {
+        title: titleHindi,
+        superpower: `अडिग आत्मविश्वास और विषम से विषम परिस्थिति में भी संतुलन व दिशा स्थापित करने की स्वाभाविक योग्यता।`,
+        challenges: `दूसरों की नकारात्मक ऊर्जा से स्वयं को सुरक्षित रखना और सही समय पर सीमाएं निर्धारित करना।`,
+        shadowSelf: `कठिनाइयों में अपनी कोमलता को छिपा लेना और अत्यधिक कठोरता का मुखौटा ओढ़ना।`,
+        soulPurpose: `यह सिद्ध करना कि सच्ची संप्रभुता बाहरी नियंत्रण में नहीं, बल्कि आंतरिक अनुशासन और आत्म-समर्पण में निहित है।`,
+      },
       isAiGenerated: false,
       demographicLens: demographic.lifeStage,
     };

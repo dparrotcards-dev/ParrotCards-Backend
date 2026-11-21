@@ -1,5 +1,24 @@
 import mongoose, { Schema, Document } from 'mongoose';
 
+export interface IEnergyCode {
+  title: string;
+  titleHindi?: string;
+  cosmicVector: string;
+  bijaTrigger: string;
+  affirmation: string;
+  affirmationHindi?: string;
+  powerColor: string;
+}
+
+export interface IHindiInterpretation {
+  title?: string;
+  superpower?: string;
+  challenges?: string;
+  shadowSelf?: string;
+  soulPurpose?: string;
+  affirmation?: string;
+}
+
 export interface ICardInterpretation extends Document {
   userId?: mongoose.Types.ObjectId;
   cardKey: string;
@@ -9,6 +28,13 @@ export interface ICardInterpretation extends Document {
   reflectionPrompt: string;
   dharmaConnection: string;
   practicalAction: string;
+  superpower?: string;
+  challenges?: string;
+  shadowSelf?: string;
+  soulPurpose?: string;
+  energyCode?: IEnergyCode;
+  synergy?: string;
+  hindiInterpretation?: IHindiInterpretation;
   isAiGenerated: boolean;
   generatedAt: Date;
   createdAt: Date;
@@ -25,6 +51,28 @@ const CardInterpretationSchema = new Schema<ICardInterpretation>(
     reflectionPrompt: { type: String, required: true },
     dharmaConnection: { type: String, default: '' },
     practicalAction: { type: String, default: '' },
+    superpower: { type: String },
+    challenges: { type: String },
+    shadowSelf: { type: String },
+    soulPurpose: { type: String },
+    energyCode: {
+      title: { type: String },
+      titleHindi: { type: String },
+      cosmicVector: { type: String },
+      bijaTrigger: { type: String },
+      affirmation: { type: String },
+      affirmationHindi: { type: String },
+      powerColor: { type: String },
+    },
+    synergy: { type: String },
+    hindiInterpretation: {
+      title: { type: String },
+      superpower: { type: String },
+      challenges: { type: String },
+      shadowSelf: { type: String },
+      soulPurpose: { type: String },
+      affirmation: { type: String },
+    },
     isAiGenerated: { type: Boolean, default: true },
     generatedAt: { type: Date, default: Date.now },
   },
