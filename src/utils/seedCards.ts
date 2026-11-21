@@ -7,7 +7,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   // =================== DHARMA SUIT (♠) - 13 CARDS ===================
   {
     suit: 'Dharma',
-    suitSymbol: '♠',
+    suitSymbol: '♣',
     suitName: 'Dharma',
     suitTheme: 'Purpose',
     rank: 'A',
@@ -24,7 +24,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Dharma',
-    suitSymbol: '♠',
+    suitSymbol: '♣',
     suitName: 'Dharma',
     suitTheme: 'Purpose',
     rank: '2',
@@ -41,7 +41,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Dharma',
-    suitSymbol: '♠',
+    suitSymbol: '♣',
     suitName: 'Dharma',
     suitTheme: 'Purpose',
     rank: '3',
@@ -58,7 +58,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Dharma',
-    suitSymbol: '♠',
+    suitSymbol: '♣',
     suitName: 'Dharma',
     suitTheme: 'Purpose',
     rank: '4',
@@ -75,7 +75,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Dharma',
-    suitSymbol: '♠',
+    suitSymbol: '♣',
     suitName: 'Dharma',
     suitTheme: 'Purpose',
     rank: '5',
@@ -92,7 +92,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Dharma',
-    suitSymbol: '♠',
+    suitSymbol: '♣',
     suitName: 'Dharma',
     suitTheme: 'Purpose',
     rank: '6',
@@ -109,7 +109,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Dharma',
-    suitSymbol: '♠',
+    suitSymbol: '♣',
     suitName: 'Dharma',
     suitTheme: 'Purpose',
     rank: '7',
@@ -126,7 +126,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Dharma',
-    suitSymbol: '♠',
+    suitSymbol: '♣',
     suitName: 'Dharma',
     suitTheme: 'Purpose',
     rank: '8',
@@ -143,7 +143,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Dharma',
-    suitSymbol: '♠',
+    suitSymbol: '♣',
     suitName: 'Dharma',
     suitTheme: 'Purpose',
     rank: '9',
@@ -160,7 +160,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Dharma',
-    suitSymbol: '♠',
+    suitSymbol: '♣',
     suitName: 'Dharma',
     suitTheme: 'Purpose',
     rank: '10',
@@ -177,7 +177,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Dharma',
-    suitSymbol: '♠',
+    suitSymbol: '♣',
     suitName: 'Dharma',
     suitTheme: 'Purpose',
     rank: 'J',
@@ -194,7 +194,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Dharma',
-    suitSymbol: '♠',
+    suitSymbol: '♣',
     suitName: 'Dharma',
     suitTheme: 'Purpose',
     rank: 'Q',
@@ -211,7 +211,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Dharma',
-    suitSymbol: '♠',
+    suitSymbol: '♣',
     suitName: 'Dharma',
     suitTheme: 'Purpose',
     rank: 'K',
@@ -676,7 +676,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   // =================== MOKSHA SUIT (♣) - 13 CARDS ===================
   {
     suit: 'Moksha',
-    suitSymbol: '♣',
+    suitSymbol: '♠',
     suitName: 'Moksha',
     suitTheme: 'Liberation',
     rank: 'A',
@@ -693,7 +693,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Moksha',
-    suitSymbol: '♣',
+    suitSymbol: '♠',
     suitName: 'Moksha',
     suitTheme: 'Liberation',
     rank: '2',
@@ -710,7 +710,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Moksha',
-    suitSymbol: '♣',
+    suitSymbol: '♠',
     suitName: 'Moksha',
     suitTheme: 'Liberation',
     rank: '3',
@@ -727,7 +727,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Moksha',
-    suitSymbol: '♣',
+    suitSymbol: '♠',
     suitName: 'Moksha',
     suitTheme: 'Liberation',
     rank: '4',
@@ -744,7 +744,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Moksha',
-    suitSymbol: '♣',
+    suitSymbol: '♠',
     suitName: 'Moksha',
     suitTheme: 'Liberation',
     rank: '5',
@@ -761,7 +761,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Moksha',
-    suitSymbol: '♣',
+    suitSymbol: '♠',
     suitName: 'Moksha',
     suitTheme: 'Liberation',
     rank: '6',
@@ -778,7 +778,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Moksha',
-    suitSymbol: '♣',
+    suitSymbol: '♠',
     suitName: 'Moksha',
     suitTheme: 'Liberation',
     rank: '7',
@@ -795,7 +795,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Moksha',
-    suitSymbol: '♣',
+    suitSymbol: '♠',
     suitName: 'Moksha',
     suitTheme: 'Liberation',
     rank: '8',
@@ -812,7 +812,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Moksha',
-    suitSymbol: '♣',
+    suitSymbol: '♠',
     suitName: 'Moksha',
     suitTheme: 'Liberation',
     rank: '9',
@@ -829,7 +829,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Moksha',
-    suitSymbol: '♣',
+    suitSymbol: '♠',
     suitName: 'Moksha',
     suitTheme: 'Liberation',
     rank: '10',
@@ -846,7 +846,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Moksha',
-    suitSymbol: '♣',
+    suitSymbol: '♠',
     suitName: 'Moksha',
     suitTheme: 'Liberation',
     rank: 'J',
@@ -863,7 +863,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Moksha',
-    suitSymbol: '♣',
+    suitSymbol: '♠',
     suitName: 'Moksha',
     suitTheme: 'Liberation',
     rank: 'Q',
@@ -880,7 +880,7 @@ export const APPROVED_55_CARDS: ICardSeedData[] = [
   },
   {
     suit: 'Moksha',
-    suitSymbol: '♣',
+    suitSymbol: '♠',
     suitName: 'Moksha',
     suitTheme: 'Liberation',
     rank: 'K',

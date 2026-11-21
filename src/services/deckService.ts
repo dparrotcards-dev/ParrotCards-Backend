@@ -10,6 +10,48 @@ import { APPROVED_55_CARDS } from '../utils/seedCards';
 import { IAstronomicalPlacement } from '../types';
 import { computeNavamsha, getHouseLord, SIGN_NAMES } from '../utils/astroMath';
 
+/**
+ * Canonical Purushartha Trikona mapping based on House placement in Kundali:
+ * - Houses 1, 5, 9   => DHARMA TRIKONA (♣ The Suit of Clubs)
+ * - Houses 2, 6, 10  => ARTHA TRIKONA (♦ The Suit of Diamonds)
+ * - Houses 3, 7, 11  => KAMA TRIKONA (♥ The Suit of Hearts)
+ * - Houses 4, 8, 12  => MOKSHA TRIKONA (♠ The Suit of Spades)
+ * - MasterKey (Uranus, Neptune, Pluto) => MasterKey (✦ Sovereign Keys)
+ */
+export function resolvePurusharthaSuit(
+  house: number | null | undefined,
+  fallbackSuit: any = 'Dharma',
+  fallbackSymbol: string = '♣'
+): { suit: 'Dharma' | 'Artha' | 'Kama' | 'Moksha' | 'MasterKey'; suitSymbol: string } {
+  if (fallbackSuit === 'MasterKey') {
+    return { suit: 'MasterKey', suitSymbol: '✦' };
+  }
+  if (typeof house !== 'number' || house < 1 || house > 12) {
+    const symbol = fallbackSuit === 'Dharma' ? '♣' : fallbackSuit === 'Moksha' ? '♠' : fallbackSymbol;
+    return { suit: fallbackSuit, suitSymbol: symbol };
+  }
+  switch (house) {
+    case 1:
+    case 5:
+    case 9:
+      return { suit: 'Dharma', suitSymbol: '♣' };
+    case 2:
+    case 6:
+    case 10:
+      return { suit: 'Artha', suitSymbol: '♦' };
+    case 3:
+    case 7:
+    case 11:
+      return { suit: 'Kama', suitSymbol: '♥' };
+    case 4:
+    case 8:
+    case 12:
+      return { suit: 'Moksha', suitSymbol: '♠' };
+    default:
+      return { suit: fallbackSuit, suitSymbol: fallbackSymbol };
+  }
+}
+
 export class DeckService {
   private geminiService: GeminiService;
   private entitlementService: EntitlementService;
@@ -69,11 +111,26 @@ export class DeckService {
         }
       }
 
+      // Dynamically resolve Purushartha Suit by actual House placement in Kundali
+      const purushartha = resolvePurusharthaSuit(
+        placement.house,
+        c.suit,
+        c.suit === 'Dharma' ? '♣' : c.suit === 'Moksha' ? '♠' : c.suitSymbol
+      );
+
+      // Async sync with database record if suit changed
+      if (c.suit !== purushartha.suit || c.suitSymbol !== purushartha.suitSymbol) {
+        PersonalizedCard.updateOne(
+          { _id: c._id },
+          { $set: { suit: purushartha.suit, suitSymbol: purushartha.suitSymbol } }
+        ).catch((err: any) => console.warn('Could not sync card suit in db:', err?.message));
+      }
+
       return {
         _id: c._id,
         cardId: c.cardId,
-        suit: c.suit,
-        suitSymbol: c.suitSymbol,
+        suit: purushartha.suit,
+        suitSymbol: purushartha.suitSymbol,
         rank: c.rank,
         label: c.label,
         key: c.key,
@@ -184,14 +241,21 @@ export class DeckService {
         isSovereign,
       };
 
+      // Dynamically resolve Purushartha Suit by actual House placement in Kundali
+      const purushartha = resolvePurusharthaSuit(
+        enrichedPlacement.house,
+        def.suit,
+        def.suit === 'Dharma' ? '♣' : def.suit === 'Moksha' ? '♠' : def.suitSymbol
+      );
+
       return {
         deckId: deck._id,
         cardDefId: def._id,
         userId: userId ? new mongoose.Types.ObjectId(userId) : profile.userId,
         guestSessionId: profile.guestSessionId,
         cardId: def.cardId,
-        suit: def.suit,
-        suitSymbol: def.suitSymbol,
+        suit: purushartha.suit,
+        suitSymbol: purushartha.suitSymbol,
         rank: def.rank,
         label: def.label,
         key: def.key,
