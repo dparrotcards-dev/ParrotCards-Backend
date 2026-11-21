@@ -185,9 +185,10 @@ export class DeckService {
       profile.gender
     );
 
-    // Ensure card definitions are seeded
+    // Ensure card definitions are seeded and up-to-date with Yogi & Avayogi Sphutas
     let cardDefs = await CardDefinition.find().sort({ position: 1 });
-    if (cardDefs.length < 55) {
+    const hasYogi = cardDefs.some((c) => c.key === 'Yogi Sphuta');
+    if (cardDefs.length < 55 || !hasYogi) {
       for (const card of APPROVED_55_CARDS) {
         const cardId = `${card.suit.toUpperCase()}_${card.rank.replace(/\s+/g, '_')}_${card.position}`;
         await CardDefinition.findOneAndUpdate(
