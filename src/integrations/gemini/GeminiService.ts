@@ -263,9 +263,9 @@ export class GeminiService {
 
     const cacheHash = this.generateCacheHash(cardKey, placement, userName, demographic);
 
-    // 1. Check database cache first
+    // 1. Check database cache first (require full schema with superpower & energyCode)
     const cached = await CardInterpretation.findOne({ cacheHash, cardKey });
-    if (cached) {
+    if (cached && cached.superpower && cached.energyCode) {
       return {
         sovereignAvatarPhrase: cached.sovereignAvatarPhrase,
         deeperExplanation: cached.deeperExplanation,
@@ -278,17 +278,15 @@ export class GeminiService {
         challenges: cached.challenges,
         shadowSelf: cached.shadowSelf,
         soulPurpose: cached.soulPurpose,
-        energyCode: cached.energyCode
-          ? {
-              title: cached.energyCode.title || 'The Cosmic Architect',
-              titleHindi: cached.energyCode.titleHindi || 'गतिमान निर्माता',
-              cosmicVector: cached.energyCode.cosmicVector || 'COSMIC-VECTOR',
-              bijaTrigger: cached.energyCode.bijaTrigger || 'AUM',
-              affirmation: cached.energyCode.affirmation || 'I align with the infinite cosmic order.',
-              affirmationHindi: cached.energyCode.affirmationHindi,
-              powerColor: cached.energyCode.powerColor || 'Gold & White',
-            }
-          : undefined,
+        energyCode: {
+          title: cached.energyCode.title || 'The Cosmic Architect',
+          titleHindi: cached.energyCode.titleHindi || 'गतिमान निर्माता',
+          cosmicVector: cached.energyCode.cosmicVector || 'COSMIC-VECTOR',
+          bijaTrigger: cached.energyCode.bijaTrigger || 'AUM',
+          affirmation: cached.energyCode.affirmation || 'I align with the infinite cosmic order.',
+          affirmationHindi: cached.energyCode.affirmationHindi,
+          powerColor: cached.energyCode.powerColor || 'Gold & White',
+        },
         synergy: cached.synergy,
         hindiInterpretation: cached.hindiInterpretation,
       };
