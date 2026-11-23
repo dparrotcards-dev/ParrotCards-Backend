@@ -21,6 +21,10 @@ export interface HindiInterpretationData {
   shadowSelf?: string;
   soulPurpose?: string;
   affirmation?: string;
+  deeperExplanation?: string;
+  reflectionPrompt?: string;
+  dharmaConnection?: string;
+  practicalAction?: string;
 }
 
 export interface CardInterpretationOutput {
@@ -266,6 +270,46 @@ export class GeminiService {
     // 1. Check database cache first (require full schema with superpower & energyCode)
     const cached = await CardInterpretation.findOne({ cacheHash, cardKey });
     if (cached && cached.superpower && cached.energyCode) {
+      const sign = placement.signName || 'इस राशि';
+      const house = placement.house ? `${placement.house}वें` : 'लग्न';
+      const nak = placement.nak ? `नक्षत्र ${placement.nak}` : '';
+
+      const enrichedHindi: HindiInterpretationData = {
+        title: cached.hindiInterpretation?.title || cached.energyCode.titleHindi || 'दिव्य ऊर्जा-प्रतीक',
+        superpower:
+          cached.hindiInterpretation?.superpower ||
+          'अडिग आत्मविश्वास और विषम परिस्थिति में भी संतुलन स्थापित करने की स्वाभाविक योग्यता।',
+        challenges:
+          cached.hindiInterpretation?.challenges ||
+          'ऊर्जा के अत्यधिक बिखराव से बचना और सही दिशा में एकाग्रता बनाए रखना मुख्य चुनौती है।',
+        shadowSelf:
+          cached.hindiInterpretation?.shadowSelf ||
+          'कठिनाइयों में अपनी कोमलता को छिपा लेना और अत्यधिक कठोरता का मुखौटा ओढ़ना।',
+        soulPurpose:
+          cached.hindiInterpretation?.soulPurpose ||
+          'आंतरिक चेतना को जागृत कर अपने कर्मों को उच्च संप्रभु उद्देश्य के साथ जोड़ना।',
+        affirmation: cached.hindiInterpretation?.affirmation || cached.energyCode.affirmationHindi,
+        deeperExplanation:
+          cached.hindiInterpretation?.deeperExplanation ||
+          `${userName} की जन्म कुंडली में ${cardTitle} (${cardKey}) का यह स्थान ${sign} और ${house} भाव में स्थित है। ${nak ? `यह ${nak} के प्रभाव क्षेत्र में संचालित होता है। ` : ''}यह खगोलीय स्थिति आपके भीतर स्वाभाविक अंतर्दृष्टि, संप्रभु आत्म-विश्वास और सामूहिक सामंजस्य का संचार करती है। यह बिंदु आपको बाहरी दबावों से अप्रभावित रहकर अपने उच्चतम जीवन उद्देश्य और धर्म के मार्ग पर अडिग रहने का सामर्थ्य प्रदान करता है।`,
+        reflectionPrompt:
+          cached.hindiInterpretation?.reflectionPrompt ||
+          'आप अपने आंतरिक सत्य और बाह्य जिम्मेदारियों के मध्य किस प्रकार पूर्ण संतुलन स्थापित कर सकते हैं?',
+        dharmaConnection:
+          cached.hindiInterpretation?.dharmaConnection ||
+          'यह खगोलीय स्थिति आपके पुरुषार्थ और कर्म-पथ को उच्च आध्यात्मिक चेतना और नैतिक कर्तव्य के साथ जोड़ती है।',
+        practicalAction:
+          cached.hindiInterpretation?.practicalAction ||
+          'आज के दिन कुछ समय शांत बैठकर अपने आत्म-ध्येय का स्मरण करें और एक सजग व कल्याणकारी निर्णय लें।',
+      };
+
+      if (!cached.hindiInterpretation?.deeperExplanation) {
+        CardInterpretation.updateOne(
+          { _id: cached._id },
+          { $set: { hindiInterpretation: enrichedHindi } }
+        ).catch((err: any) => console.warn('Could not backfill hindiInterpretation:', err?.message));
+      }
+
       return {
         sovereignAvatarPhrase: cached.sovereignAvatarPhrase,
         deeperExplanation: cached.deeperExplanation,
@@ -288,7 +332,7 @@ export class GeminiService {
           powerColor: cached.energyCode.powerColor || 'Gold & White',
         },
         synergy: cached.synergy,
-        hindiInterpretation: cached.hindiInterpretation,
+        hindiInterpretation: enrichedHindi,
       };
     }
 
@@ -458,7 +502,11 @@ Respond ONLY with strict valid JSON with the following schema:
     "superpower": "Superpower description in Hindi (सरल, प्रभावशाली हिंदी)",
     "challenges": "Challenges description in Hindi",
     "shadowSelf": "Shadow Self description in Hindi",
-    "soulPurpose": "Soul Purpose description in Hindi"
+    "soulPurpose": "Soul Purpose description in Hindi",
+    "deeperExplanation": "2-3 rich paragraphs in Hindi explaining how this astronomical placement influences their path through their demographic lens (गहन शोध व कॉस्मिक सामंजस्य की संपूर्ण व्याख्या हिंदी में)",
+    "reflectionPrompt": "One transformative, piercing self-inquiry question in Hindi (आत्म-मंथन व चिंतन प्रश्न हिंदी में)",
+    "dharmaConnection": "Concise paragraph in Hindi explaining Purushartha dharma connection (पुरुषार्थ व कर्म दिशा हिंदी में)",
+    "practicalAction": "One concrete grounded behavioral action in Hindi (आज का व्यावहारिक कर्म हिंदी में)"
   },
   "sovereignAvatarPhrase": "A poetic 4-6 word moniker connecting this placement to the seeker",
   "deeperExplanation": "2-3 rich paragraphs explaining how this astronomical placement influences their path through their specific demographic lens (${demographic.lifeStage})",
@@ -469,6 +517,15 @@ Respond ONLY with strict valid JSON with the following schema:
 
     const text = await this.executeGenerateContent(prompt, 0.65, 12000);
     const parsed = this.cleanAndParseJson<any>(text) || {};
+
+    const fallback = this.generateDeterministicSynthesis(
+      cardKey,
+      cardTitle,
+      cardTheme,
+      placement,
+      userName,
+      demographic
+    );
 
     const defaultEnergyCode: EnergyCodeData = {
       title: parsed.energyCode?.title || `The ${cardTitle} Archetype`,
@@ -506,11 +563,32 @@ Respond ONLY with strict valid JSON with the following schema:
       synergy:
         parsed.synergy ||
         `Resonates with your ${placement.navamshaSignName || 'Navamsha'} harmonic and strengthens your sovereign foundation.`,
-      hindiInterpretation: parsed.hindiInterpretation || {
-        superpower: 'अलौकिक आंतरिक सामर्थ्य, रणनीतिक सोच और विषम परिस्थितियों में भी सही मार्ग चुनने की अद्भुत क्षमता।',
-        challenges: 'संदेह और अनिश्चितता के क्षणों में धैर्य बनाए रखना और अनावश्यक ऊर्जा व्यय से बचना।',
-        shadowSelf: 'कठिन समय में स्वयं को अलग-थलग कर लेना या भावनाओं को व्यक्त करने में संकोच करना।',
-        soulPurpose: 'अपने अनुभवों और ज्ञान से स्वयं को और समाज को सशक्त व स्वतंत्र बनाना।',
+      hindiInterpretation: {
+        title: parsed.hindiInterpretation?.title || defaultEnergyCode.titleHindi,
+        superpower:
+          parsed.hindiInterpretation?.superpower ||
+          'अडिग आत्मविश्वास और विषम से विषम परिस्थिति में भी संतुलन स्थापित करने की स्वाभाविक योग्यता।',
+        challenges:
+          parsed.hindiInterpretation?.challenges ||
+          'दूसरों की नकारात्मक ऊर्जा से स्वयं को सुरक्षित रखना और सही समय पर सीमाएं निर्धारित करना।',
+        shadowSelf:
+          parsed.hindiInterpretation?.shadowSelf ||
+          'कठिनाइयों में अपनी कोमलता को छिपा लेना और अत्यधिक कठोरता का मुखौटा ओढ़ना।',
+        soulPurpose:
+          parsed.hindiInterpretation?.soulPurpose ||
+          'यह सिद्ध करना कि सच्ची संप्रभुता बाहरी नियंत्रण में नहीं, बल्कि आंतरिक अनुशासन और आत्म-समर्पण में निहित है।',
+        deeperExplanation:
+          parsed.hindiInterpretation?.deeperExplanation ||
+          fallback.hindiInterpretation?.deeperExplanation,
+        reflectionPrompt:
+          parsed.hindiInterpretation?.reflectionPrompt ||
+          fallback.hindiInterpretation?.reflectionPrompt,
+        dharmaConnection:
+          parsed.hindiInterpretation?.dharmaConnection ||
+          fallback.hindiInterpretation?.dharmaConnection,
+        practicalAction:
+          parsed.hindiInterpretation?.practicalAction ||
+          fallback.hindiInterpretation?.practicalAction,
       },
       isAiGenerated: true,
       demographicLens: demographic.lifeStage,
@@ -635,6 +713,10 @@ Respond ONLY with strict valid JSON with the following schema:
         challenges: `दूसरों की नकारात्मक ऊर्जा से स्वयं को सुरक्षित रखना और सही समय पर सीमाएं निर्धारित करना।`,
         shadowSelf: `कठिनाइयों में अपनी कोमलता को छिपा लेना और अत्यधिक कठोरता का मुखौटा ओढ़ना।`,
         soulPurpose: `यह सिद्ध करना कि सच्ची संप्रभुता बाहरी नियंत्रण में नहीं, बल्कि आंतरिक अनुशासन और आत्म-समर्पण में निहित है।`,
+        deeperExplanation: `${userName} की जन्म कुंडली में ${cardTitle} (${cardKey}) का यह स्थान ${sign} राशि और ${house} भाव में स्थित है। ${placement.nak ? `यह नक्षत्र ${placement.nak} और ${placement.lord || ''} के प्रभाव क्षेत्र में संचालित होता है। ` : ''}यह खगोलीय स्थिति आपके भीतर स्वाभाविक अंतर्दृष्टि, संप्रभु आत्म-विश्वास और सामूहिक सामंजस्य का संचार करती है। यह बिंदु आपको बाहरी दबावों से अप्रभावित रहकर अपने उच्चतम जीवन उद्देश्य और धर्म के मार्ग पर अडिग रहने का सामर्थ्य प्रदान करता है।`,
+        reflectionPrompt: 'आप अपने आंतरिक सत्य और बाह्य जिम्मेदारियों के मध्य किस प्रकार पूर्ण संतुलन स्थापित कर सकते हैं?',
+        dharmaConnection: 'यह खगोलीय स्थिति आपके पुरुषार्थ और कर्म-पथ को उच्च आध्यात्मिक चेतना और नैतिक कर्तव्य के साथ जोड़ती है।',
+        practicalAction: 'आज के दिन कुछ समय शांत बैठकर अपने आत्म-ध्येय का स्मरण करें और एक सजग व कल्याणकारी निर्णय लें।',
       },
       isAiGenerated: false,
       demographicLens: demographic.lifeStage,

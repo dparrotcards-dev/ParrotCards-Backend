@@ -17,6 +17,10 @@ export interface IHindiInterpretation {
   shadowSelf?: string;
   soulPurpose?: string;
   affirmation?: string;
+  deeperExplanation?: string;
+  reflectionPrompt?: string;
+  dharmaConnection?: string;
+  practicalAction?: string;
 }
 
 export interface ICardInterpretation extends Document {
@@ -72,6 +76,10 @@ const CardInterpretationSchema = new Schema<ICardInterpretation>(
       shadowSelf: { type: String },
       soulPurpose: { type: String },
       affirmation: { type: String },
+      deeperExplanation: { type: String },
+      reflectionPrompt: { type: String },
+      dharmaConnection: { type: String },
+      practicalAction: { type: String },
     },
     isAiGenerated: { type: Boolean, default: true },
     generatedAt: { type: Date, default: Date.now },
