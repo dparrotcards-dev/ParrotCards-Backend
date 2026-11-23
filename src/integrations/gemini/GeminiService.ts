@@ -459,11 +459,11 @@ Respond strictly in JSON format with two keys:
     userName: string,
     demographic: DemographicContext
   ): Promise<CardInterpretationOutput> {
-    const cosmicVector = `${placement.signName ? placement.signName.slice(0, 3).toUpperCase() : 'VEC'}-${
-      placement.deg != null ? placement.deg.toFixed(2) : '10'
-    }° // ${placement.nak ? placement.nak.slice(0, 3).toUpperCase() : 'NAK'}-${placement.pada || 1} // ${
-      placement.navamshaSignName ? placement.navamshaSignName.slice(0, 2).toUpperCase() : 'D9'
-    }-D9`;
+    const cleanSign = placement.signName ? placement.signName.split(' • ')[0] : 'Vedic Sign';
+    const degStr = placement.deg != null ? `${placement.deg.toFixed(2)}°` : '';
+    const nakStr = placement.nak ? `${placement.nak}${placement.pada ? ` Pada ${placement.pada}` : ''}` : '';
+    const navStr = placement.navamshaSignName ? `${placement.navamshaSignName} Navamsha` : '';
+    const cosmicVector = [cleanSign && degStr ? `${cleanSign} ${degStr}` : cleanSign, nakStr, navStr].filter(Boolean).join(' · ');
 
     const prompt = `You are the master Vedic Archetype Engine for "Parrot Cards".
 Translate high-precision Jyotish mathematical telemetry into an intuitive, deep, modular archetype card for ${userName}.
@@ -608,11 +608,11 @@ Respond ONLY with strict valid JSON with the following schema:
     const nak = placement.nak ? `within the lunar mansion of ${placement.nak}` : '';
     const ruler = placement.ruler ? `governed by the subtle rhythm of ${placement.ruler}` : '';
     const lord = placement.houseLord ? `disposed by ${placement.houseLord}` : '';
-    const cosmicVector = `${placement.signName ? placement.signName.slice(0, 3).toUpperCase() : 'VEC'}-${
-      placement.deg != null ? placement.deg.toFixed(2) : '10'
-    }° // ${placement.nak ? placement.nak.slice(0, 3).toUpperCase() : 'NAK'}-${placement.pada || 1} // ${
-      placement.navamshaSignName ? placement.navamshaSignName.slice(0, 2).toUpperCase() : 'D9'
-    }-D9`;
+    const cleanSign = placement.signName ? placement.signName.split(' • ')[0] : 'Vedic Sign';
+    const degStr = placement.deg != null ? `${placement.deg.toFixed(2)}°` : '';
+    const nakStr = placement.nak ? `${placement.nak}${placement.pada ? ` Pada ${placement.pada}` : ''}` : '';
+    const navStr = placement.navamshaSignName ? `${placement.navamshaSignName} Navamsha` : '';
+    const cosmicVector = [cleanSign && degStr ? `${cleanSign} ${degStr}` : cleanSign, nakStr, navStr].filter(Boolean).join(' · ');
 
     const keyLower = cardKey.toLowerCase();
     let title = 'The Sovereign Architect';
