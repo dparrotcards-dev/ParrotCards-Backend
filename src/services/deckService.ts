@@ -21,20 +21,20 @@ import { computeNavamsha, getHouseLord, SIGN_NAMES } from '../utils/astroMath';
 export function resolvePurusharthaSuit(
   house: number | null | undefined,
   fallbackSuit: any = 'Dharma',
-  fallbackSymbol: string = '♣'
+  fallbackSymbol: string = '♠'
 ): { suit: 'Dharma' | 'Artha' | 'Kama' | 'Moksha' | 'MasterKey'; suitSymbol: string } {
   if (fallbackSuit === 'MasterKey') {
     return { suit: 'MasterKey', suitSymbol: '✦' };
   }
   if (typeof house !== 'number' || house < 1 || house > 12) {
-    const symbol = fallbackSuit === 'Dharma' ? '♣' : fallbackSuit === 'Moksha' ? '♠' : fallbackSymbol;
+    const symbol = fallbackSuit === 'Dharma' ? '♠' : fallbackSuit === 'Moksha' ? '♣' : fallbackSymbol;
     return { suit: fallbackSuit, suitSymbol: symbol };
   }
   switch (house) {
     case 1:
     case 5:
     case 9:
-      return { suit: 'Dharma', suitSymbol: '♣' };
+      return { suit: 'Dharma', suitSymbol: '♠' };
     case 2:
     case 6:
     case 10:
@@ -46,7 +46,7 @@ export function resolvePurusharthaSuit(
     case 4:
     case 8:
     case 12:
-      return { suit: 'Moksha', suitSymbol: '♠' };
+      return { suit: 'Moksha', suitSymbol: '♣' };
     default:
       return { suit: fallbackSuit, suitSymbol: fallbackSymbol };
   }
@@ -111,26 +111,28 @@ export class DeckService {
         }
       }
 
-      // Dynamically resolve Purushartha Suit by actual House placement in Kundali
-      const purushartha = resolvePurusharthaSuit(
-        placement.house,
-        c.suit,
-        c.suit === 'Dharma' ? '♣' : c.suit === 'Moksha' ? '♠' : c.suitSymbol
-      );
+      // Enforce Fixed Canonical 55-Card Suit and Symbol (Layer 1 Ontological Architecture)
+      const canonical = APPROVED_55_CARDS.find((def) => def.position === c.position) || {
+        suit: c.position <= 13 ? 'Dharma' : c.position <= 26 ? 'Artha' : c.position <= 39 ? 'Kama' : c.position <= 52 ? 'Moksha' : 'MasterKey',
+        suitSymbol: c.position <= 13 ? '♠' : c.position <= 26 ? '♦' : c.position <= 39 ? '♥' : c.position <= 52 ? '♣' : '✦',
+      };
 
-      // Async sync with database record if suit changed
-      if (c.suit !== purushartha.suit || c.suitSymbol !== purushartha.suitSymbol) {
+      const resolvedSuit = canonical.suit as any;
+      const resolvedSuitSymbol = canonical.suitSymbol;
+
+      // Async sync with database record if corrupted or modified by previous dynamic overrides
+      if (c.suit !== resolvedSuit || c.suitSymbol !== resolvedSuitSymbol) {
         PersonalizedCard.updateOne(
           { _id: c._id },
-          { $set: { suit: purushartha.suit, suitSymbol: purushartha.suitSymbol } }
-        ).catch((err: any) => console.warn('Could not sync card suit in db:', err?.message));
+          { $set: { suit: resolvedSuit, suitSymbol: resolvedSuitSymbol } }
+        ).catch((err: any) => console.warn('Could not sync canonical card suit in db:', err?.message));
       }
 
       return {
         _id: c._id,
         cardId: c.cardId,
-        suit: purushartha.suit,
-        suitSymbol: purushartha.suitSymbol,
+        suit: resolvedSuit,
+        suitSymbol: resolvedSuitSymbol,
         rank: c.rank,
         label: c.label,
         key: c.key,
@@ -242,21 +244,14 @@ export class DeckService {
         isSovereign,
       };
 
-      // Dynamically resolve Purushartha Suit by actual House placement in Kundali
-      const purushartha = resolvePurusharthaSuit(
-        enrichedPlacement.house,
-        def.suit,
-        def.suit === 'Dharma' ? '♣' : def.suit === 'Moksha' ? '♠' : def.suitSymbol
-      );
-
       return {
         deckId: deck._id,
         cardDefId: def._id,
         userId: userId ? new mongoose.Types.ObjectId(userId) : profile.userId,
         guestSessionId: profile.guestSessionId,
         cardId: def.cardId,
-        suit: purushartha.suit,
-        suitSymbol: purushartha.suitSymbol,
+        suit: def.suit,
+        suitSymbol: def.suitSymbol,
         rank: def.rank,
         label: def.label,
         key: def.key,
