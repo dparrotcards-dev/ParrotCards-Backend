@@ -25,6 +25,7 @@ export interface HindiInterpretationData {
   reflectionPrompt?: string;
   dharmaConnection?: string;
   practicalAction?: string;
+  synergy?: string;
 }
 
 export interface CardInterpretationOutput {
@@ -506,7 +507,8 @@ Respond ONLY with strict valid JSON with the following schema:
     "deeperExplanation": "2-3 rich paragraphs in Hindi explaining how this astronomical placement influences their path through their demographic lens (गहन शोध व कॉस्मिक सामंजस्य की संपूर्ण व्याख्या हिंदी में)",
     "reflectionPrompt": "One transformative, piercing self-inquiry question in Hindi (आत्म-मंथन व चिंतन प्रश्न हिंदी में)",
     "dharmaConnection": "Concise paragraph in Hindi explaining Purushartha dharma connection (पुरुषार्थ व कर्म दिशा हिंदी में)",
-    "practicalAction": "One concrete grounded behavioral action in Hindi (आज का व्यावहारिक कर्म हिंदी में)"
+    "practicalAction": "One concrete grounded behavioral action in Hindi (आज का व्यावहारिक कर्म हिंदी में)",
+    "synergy": "One rich, poetic sentence in Hindi explaining astrological synergy and combination (कार्ड सह-संबंध / कॉम्बिनेशन की व्याख्या हिंदी में)"
   },
   "sovereignAvatarPhrase": "A poetic 4-6 word moniker connecting this placement to the seeker",
   "deeperExplanation": "2-3 rich paragraphs explaining how this astronomical placement influences their path through their specific demographic lens (${demographic.lifeStage})",
@@ -589,6 +591,9 @@ Respond ONLY with strict valid JSON with the following schema:
         practicalAction:
           parsed.hindiInterpretation?.practicalAction ||
           fallback.hindiInterpretation?.practicalAction,
+        synergy:
+          parsed.hindiInterpretation?.synergy ||
+          fallback.hindiInterpretation?.synergy,
       },
       isAiGenerated: true,
       demographicLens: demographic.lifeStage,
@@ -717,6 +722,7 @@ Respond ONLY with strict valid JSON with the following schema:
         reflectionPrompt: 'आप अपने आंतरिक सत्य और बाह्य जिम्मेदारियों के मध्य किस प्रकार पूर्ण संतुलन स्थापित कर सकते हैं?',
         dharmaConnection: 'यह खगोलीय स्थिति आपके पुरुषार्थ और कर्म-पथ को उच्च आध्यात्मिक चेतना और नैतिक कर्तव्य के साथ जोड़ती है।',
         practicalAction: 'आज के दिन कुछ समय शांत बैठकर अपने आत्म-ध्येय का स्मरण करें और एक सजग व कल्याणकारी निर्णय लें।',
+        synergy: `यह खगोलीय स्थिति ${placement.houseLord ? `${placement.houseLord} ग्रह` : 'आपके लग्नेश'} के साथ सामंजस्य स्थापित करती है और ${placement.navamshaSignName ? `${placement.navamshaSignName} नवांश` : 'नवांश'} के माध्यम से सकारात्मक संतुलन व ऊर्जा का विस्तार करती है।`,
       },
       isAiGenerated: false,
       demographicLens: demographic.lifeStage,

@@ -21,6 +21,7 @@ export interface IHindiInterpretation {
   reflectionPrompt?: string;
   dharmaConnection?: string;
   practicalAction?: string;
+  synergy?: string;
 }
 
 export interface ICardInterpretation extends Document {
@@ -80,6 +81,7 @@ const CardInterpretationSchema = new Schema<ICardInterpretation>(
       reflectionPrompt: { type: String },
       dharmaConnection: { type: String },
       practicalAction: { type: String },
+      synergy: { type: String },
     },
     isAiGenerated: { type: Boolean, default: true },
     generatedAt: { type: Date, default: Date.now },
