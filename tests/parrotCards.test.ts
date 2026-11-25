@@ -176,16 +176,34 @@ describe('🌌 Parrot Cards Full Test Suite', () => {
   });
 
   describe('5. Birth Details Form Validation & Deck Generation', () => {
-    it('should reject invalid birth date format', async () => {
+    it('should require authentication before accepting birth details', async () => {
       const res = await request(app).post('/api/v1/profiles').send({
         name: 'Arjun',
-        date: 'not-a-date',
+        date: '1995-10-25',
         time: '12:00',
         place: 'Jaipur',
         latitude: 26.9,
         longitude: 75.8,
         timezone: 5.5,
       });
+
+      expect(res.status).toBe(401);
+      expect(res.body.success).toBe(false);
+    });
+
+    it('should reject invalid birth date format', async () => {
+      const res = await request(app)
+        .post('/api/v1/profiles')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          name: 'Arjun',
+          date: 'not-a-date',
+          time: '12:00',
+          place: 'Jaipur',
+          latitude: 26.9,
+          longitude: 75.8,
+          timezone: 5.5,
+        });
 
       expect(res.status).toBe(400);
       expect(res.body.success).toBe(false);
@@ -217,6 +235,57 @@ describe('🌌 Parrot Cards Full Test Suite', () => {
       createdProfileId = res.body.data.profile._id;
       createdDeckId = res.body.data.deck._id;
     }, 20000);
+
+    it('should reuse the saved profile and deck when retrying with identical details', async () => {
+      const res = await request(app)
+        .post('/api/v1/profiles')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          name: 'Arjun Verma',
+          gender: 'Male',
+          date: '1995-10-25',
+          time: '14:30:00',
+          place: 'Jaipur, Rajasthan, India',
+          latitude: 26.9124,
+          longitude: 75.7873,
+          timezone: 5.5,
+          ianaTimezone: 'Asia/Kolkata',
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.profile._id).toBe(createdProfileId);
+      expect(res.body.data.deck._id).toBe(createdDeckId);
+    });
+
+    it('should reject a second birth profile with changed details', async () => {
+      const res = await request(app)
+        .post('/api/v1/profiles')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          name: 'Changed Name',
+          gender: 'Male',
+          date: '1995-10-25',
+          time: '14:30:00',
+          place: 'Jaipur, Rajasthan, India',
+          latitude: 26.9124,
+          longitude: 75.7873,
+          timezone: 5.5,
+          ianaTimezone: 'Asia/Kolkata',
+        });
+
+      expect(res.status).toBe(409);
+      expect(res.body.success).toBe(false);
+    });
+
+    it('should reject edits to a saved birth profile', async () => {
+      const res = await request(app)
+        .patch(`/api/v1/profiles/${createdProfileId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ name: 'Changed Name' });
+
+      expect(res.status).toBe(409);
+      expect(res.body.success).toBe(false);
+    });
 
     it('should enforce first three cards free rule on generated deck', async () => {
       const res = await request(app)
@@ -1026,15 +1095,14 @@ describe('🌌 Parrot Cards Full Test Suite', () => {
       expect(res.body.success).toBe(false);
     });
 
-    it('Guest A can update their own profile', async () => {
+    it('Guest A cannot change their saved profile', async () => {
       const res = await request(app)
         .patch(`/api/v1/profiles/${guestAProfileId}`)
         .set('X-Guest-Session-Id', guestAId)
         .send({ name: 'Guest A Updated' });
 
-      expect(res.status).toBe(200);
-      expect(res.body.success).toBe(true);
-      expect(res.body.data.profile.name).toBe('Guest A Updated');
+      expect(res.status).toBe(409);
+      expect(res.body.success).toBe(false);
     });
 
     // 6. Astronomy Calculation

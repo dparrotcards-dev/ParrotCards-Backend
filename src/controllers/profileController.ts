@@ -12,9 +12,36 @@ const deckService = new DeckService();
 export class ProfileController {
   public async createProfile(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
+      if (!req.user?.id) {
+        res.status(401).json({ success: false, message: 'Authentication required' });
+        return;
+      }
+
       const validated = birthDetailsSchema.parse(req.body);
-      const userId = req.user?.id ? new mongoose.Types.ObjectId(req.user.id) : undefined;
-      const guestSessionId = req.guestSessionId || validated.guestSessionId || req.body.guestSessionId;
+      const userId = new mongoose.Types.ObjectId(req.user.id);
+      const normalizedTime = validated.time.length === 5 ? `${validated.time}:00` : validated.time;
+      const existingProfile = await BirthProfile.findOne({ userId }).sort({ createdAt: -1 });
+
+      if (existingProfile) {
+        const detailsMatch =
+          existingProfile.name === validated.name.trim() &&
+          existingProfile.gender === validated.gender &&
+          existingProfile.dateOfBirth === validated.date &&
+          existingProfile.timeOfBirth === normalizedTime &&
+          existingProfile.place === validated.place.trim() &&
+          existingProfile.latitude === validated.latitude &&
+          existingProfile.longitude === validated.longitude &&
+          existingProfile.timezone === validated.timezone &&
+          (existingProfile.ianaTimezone || '') === (validated.ianaTimezone || '');
+
+        if (!detailsMatch) {
+          res.status(409).json({
+            success: false,
+            message: 'Birth details are permanently locked after submission and cannot be changed.',
+          });
+          return;
+        }
+      }
 
       const utcDateTime = astronomyService.computeUtcDate(
         validated.date,
@@ -23,13 +50,13 @@ export class ProfileController {
       );
 
       // Save Birth Profile
-      const profile = await BirthProfile.create({
+      const profile = existingProfile || await BirthProfile.create({
         userId,
-        guestSessionId,
+        birthDetailsOwnerId: userId,
         name: validated.name,
         gender: validated.gender,
         dateOfBirth: validated.date,
-        timeOfBirth: validated.time,
+        timeOfBirth: normalizedTime,
         place: validated.place,
         latitude: validated.latitude,
         longitude: validated.longitude,
@@ -66,7 +93,7 @@ export class ProfileController {
         console.warn('⚠️ Background pre-generation of free-card interpretations failed safely:', err.message);
       });
 
-      res.status(201).json({
+      res.status(existingProfile ? 200 : 201).json({
         success: true,
         message: 'Birth sky successfully calculated and deck generated',
         data: {
@@ -85,6 +112,19 @@ export class ProfileController {
         },
       });
     } catch (err) {
+      if (err && typeof err === 'object') {
+        const duplicateProfileError = err as {
+          code?: number;
+          keyPattern?: Record<string, unknown>;
+        };
+        if (duplicateProfileError.code === 11000 && duplicateProfileError.keyPattern?.birthDetailsOwnerId) {
+          res.status(409).json({
+            success: false,
+            message: 'Birth details have already been submitted and cannot be changed.',
+          });
+          return;
+        }
+      }
       next(err);
     }
   }
@@ -119,7 +159,6 @@ export class ProfileController {
   public async updateProfile(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
       const { id } = req.params;
-      const validated = birthDetailsSchema.partial().parse(req.body);
 
       const profile = await BirthProfile.findById(id);
       if (!profile) {
@@ -143,17 +182,10 @@ export class ProfileController {
         return;
       }
 
-      Object.assign(profile, validated);
-      if (validated.date || validated.time || validated.timezone) {
-        profile.utcDateTime = astronomyService.computeUtcDate(
-          profile.dateOfBirth,
-          profile.timeOfBirth,
-          profile.timezone
-        );
-      }
-      await profile.save();
-
-      res.json({ success: true, message: 'Profile updated successfully', data: { profile } });
+      res.status(409).json({
+        success: false,
+        message: 'Birth details are permanently locked and cannot be changed.',
+      });
     } catch (err) {
       next(err);
     }
