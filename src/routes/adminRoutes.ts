@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import { AdminController } from '../controllers/adminController';
 import { ContactMessageController } from '../controllers/contactMessageController';
+import { DailyRecordingController, dailyRecordingUpload } from '../controllers/dailyRecordingController';
 import { requireAdmin, requireSuperAdmin } from '../middleware/authMiddleware';
 
 const router = Router();
 const controller = new AdminController();
 const messageController = new ContactMessageController();
+const dailyRecordingController = new DailyRecordingController();
 
 // 1. Overview Dashboard Metrics
 router.get('/stats', requireAdmin, (req, res, next) => controller.getDashboardStats(req, res, next));
@@ -55,6 +57,23 @@ router.put('/products/:id', requireAdmin, (req, res, next) => controller.updateP
 router.delete('/products/:id', requireAdmin, (req, res, next) => controller.deleteProduct(req, res, next));
 router.patch('/products/:id/status', requireAdmin, (req, res, next) => controller.toggleProductStatus(req, res, next));
 router.patch('/products/:id/stock', requireAdmin, (req, res, next) => controller.toggleProductStock(req, res, next));
+
+// Daily Resonance Recordings
+router.get('/daily-recordings', requireAdmin, (req, res, next) =>
+  dailyRecordingController.getAdminRecordings(req, res, next)
+);
+router.post(
+  '/daily-recordings',
+  requireAdmin,
+  dailyRecordingUpload.single('audio'),
+  (req, res, next) => dailyRecordingController.uploadRecording(req, res, next)
+);
+router.patch('/daily-recordings/:id/published', requireAdmin, (req, res, next) =>
+  dailyRecordingController.setPublishedStatus(req, res, next)
+);
+router.put('/daily-recordings/:id', requireAdmin, (req, res, next) =>
+  dailyRecordingController.updateRecordingMetadata(req, res, next)
+);
 
 // 13. Store Orders Management
 router.get('/store-orders', requireAdmin, (req, res, next) => controller.getStoreOrders(req, res, next));

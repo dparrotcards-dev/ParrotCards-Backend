@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import multer from 'multer';
 import { ZodError } from 'zod';
 
 export function errorHandler(
@@ -10,6 +11,17 @@ export function errorHandler(
   // If response already sent, delegate to default express handler
   if (res.headersSent) {
     return next(err);
+  }
+
+  if (err instanceof multer.MulterError) {
+    const statusCode = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    res.status(statusCode).json({
+      success: false,
+      message: err.code === 'LIMIT_FILE_SIZE'
+        ? 'Audio uploads must be 4.47 MB or smaller.'
+        : 'The audio upload could not be processed.',
+    });
+    return;
   }
 
   // Handle Zod validation errors

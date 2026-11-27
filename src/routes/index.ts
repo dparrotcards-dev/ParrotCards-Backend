@@ -12,6 +12,7 @@ import accountRoutes from './accountRoutes';
 import adminRoutes from './adminRoutes';
 import storeRoutes from './storeRoutes';
 import contactRoutes from './contactRoutes';
+import dailyRitualRoutes from './dailyRitualRoutes';
 
 const router = Router();
 
@@ -28,6 +29,7 @@ router.use('/account', accountRoutes);
 router.use('/admin', adminRoutes);
 router.use('/store', storeRoutes);
 router.use('/contact', contactRoutes);
+router.use('/daily-rituals', dailyRitualRoutes);
 
 // Health check endpoint
 router.get('/health', (req, res) => {
