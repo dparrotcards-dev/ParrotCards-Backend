@@ -1,6 +1,6 @@
 import mongoose, { Document, Schema } from 'mongoose';
 
-export interface IDailyRitualListening extends Document {
+export interface IDailyResonanceListening extends Document {
   userId: mongoose.Types.ObjectId;
   recordingId: mongoose.Types.ObjectId;
   playbackId: string;
@@ -14,7 +14,7 @@ export interface IDailyRitualListening extends Document {
   updatedAt: Date;
 }
 
-const DailyRitualListeningSchema = new Schema<IDailyRitualListening>(
+const DailyResonanceListeningSchema = new Schema<IDailyResonanceListening>(
   {
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     recordingId: { type: Schema.Types.ObjectId, ref: 'DailyRecording', required: true },
@@ -29,13 +29,15 @@ const DailyRitualListeningSchema = new Schema<IDailyRitualListening>(
   { timestamps: true }
 );
 
-DailyRitualListeningSchema.index(
+DailyResonanceListeningSchema.index(
   { userId: 1, recordingId: 1, playbackId: 1 },
   { unique: true }
 );
-DailyRitualListeningSchema.index({ userId: 1, updatedAt: -1 });
+DailyResonanceListeningSchema.index({ userId: 1, updatedAt: -1 });
 
-export const DailyRitualListening = mongoose.model<IDailyRitualListening>(
-  'DailyRitualListening',
-  DailyRitualListeningSchema
+export const DailyResonanceListening = mongoose.model<IDailyResonanceListening>(
+  'DailyResonanceListening',
+  DailyResonanceListeningSchema,
+  // Preserve the existing listening-history collection after renaming this model.
+  'dailyrituallistenings'
 );

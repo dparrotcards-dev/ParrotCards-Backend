@@ -4,7 +4,7 @@ import multer from 'multer';
 import { z } from 'zod';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
 import { DailyRecording, IDailyRecording } from '../models/DailyRecording';
-import { DailyRitualListening } from '../models/DailyRitualListening';
+import { DailyResonanceListening } from '../models/DailyResonanceListening';
 
 const MAX_AUDIO_SIZE_BYTES = 4_470_000;
 const allowedAudioTypes = new Set([
@@ -141,7 +141,7 @@ export class DailyRecordingController {
             id: recording._id.toString(),
             title: recording.title,
             recordingDate: recording.recordingDate,
-            audioUrl: `/daily-rituals/recordings/${recording._id.toString()}/audio`,
+            audioUrl: `/daily-resonance/recordings/${recording._id.toString()}/audio`,
             status: 'published' as const,
             publishedAt: recording.publishedAt?.toISOString() || recording.recordingDate,
           })),
@@ -164,7 +164,7 @@ export class DailyRecordingController {
       }
 
       const userId = new mongoose.Types.ObjectId(req.user.id);
-      const playbacks = await DailyRitualListening.find({ userId })
+      const playbacks = await DailyResonanceListening.find({ userId })
         .sort({ updatedAt: -1 })
         .lean();
       const playbackIds = playbacks.map((playback) => playback.recordingId);
@@ -199,7 +199,7 @@ export class DailyRecordingController {
               recordingDate: recording.recordingDate,
               isPublished: recording.isPublished,
               audioUrl: recording.isPublished
-                ? `/daily-rituals/recordings/${recordingId}/audio`
+                ? `/daily-resonance/recordings/${recordingId}/audio`
                 : null,
               totalPlays: recordingPlaybacks.filter((playback) => playback.hasMeaningfulPlay).length,
               completedListens: recordingPlaybacks.filter((playback) => playback.completed).length,
@@ -263,7 +263,7 @@ export class DailyRecordingController {
 
       const userId = new mongoose.Types.ObjectId(req.user.id);
       const filter = { userId, recordingId, playbackId: input.playbackId };
-      const previousPlayback = await DailyRitualListening.findOne(filter)
+      const previousPlayback = await DailyResonanceListening.findOne(filter)
         .select('positionSeconds listenedSeconds')
         .lean();
       const listenedAdvance = Math.max(
@@ -305,7 +305,7 @@ export class DailyRecordingController {
       };
       let playback;
       try {
-        playback = await DailyRitualListening.findOneAndUpdate(filter, update, {
+        playback = await DailyResonanceListening.findOneAndUpdate(filter, update, {
           new: true,
           upsert: true,
           setDefaultsOnInsert: true,
@@ -314,7 +314,7 @@ export class DailyRecordingController {
         if (!(error instanceof Error) || !('code' in error) || error.code !== 11000) {
           throw error;
         }
-        playback = await DailyRitualListening.findOneAndUpdate(filter, update, { new: true });
+        playback = await DailyResonanceListening.findOneAndUpdate(filter, update, { new: true });
       }
 
       if (!playback) {
@@ -524,7 +524,7 @@ export class DailyRecordingController {
       const end = range?.end ?? file.length - 1;
       res.set({
         'Accept-Ranges': 'bytes',
-        'Cache-Control': 'public, max-age=300',
+        'Cache-Control': 'public, max-age=300, s-maxage=300, stale-while-revalidate=60',
         'Content-Type': recording.audioContentType,
         'Content-Length': String(end - start + 1),
         'X-Content-Type-Options': 'nosniff',

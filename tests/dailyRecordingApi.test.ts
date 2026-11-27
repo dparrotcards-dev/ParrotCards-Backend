@@ -12,7 +12,7 @@ import { app } from '../src/app';
 import { connectDB, disconnectDB } from '../src/config/database';
 import { ENV } from '../src/config/env';
 import { DailyRecording } from '../src/models/DailyRecording';
-import { DailyRitualListening } from '../src/models/DailyRitualListening';
+import { DailyResonanceListening } from '../src/models/DailyResonanceListening';
 
 describe('daily recording upload and publication API', () => {
   const adminId = new mongoose.Types.ObjectId();
@@ -42,7 +42,7 @@ describe('daily recording upload and publication API', () => {
       }
     }
     await DailyRecording.deleteMany({ createdBy: adminId });
-    await DailyRitualListening.deleteMany({ userId: listenerId });
+    await DailyResonanceListening.deleteMany({ userId: listenerId });
     await disconnectDB();
   });
 
@@ -112,19 +112,22 @@ describe('daily recording upload and publication API', () => {
       isPublished: true,
     });
 
-    const publicList = await request(app).get('/api/v1/daily-rituals/recordings');
+    const publicList = await request(app).get('/api/v1/daily-resonance/recordings');
     expect(publicList.status).toBe(200);
     expect(publicList.body.data.recordings).toEqual([
       expect.objectContaining({
         id: uploadedId,
         title: 'Updated daily resonance',
         recordingDate: updatedDate,
-        audioUrl: `/daily-rituals/recordings/${uploadedId}/audio`,
+        audioUrl: `/daily-resonance/recordings/${uploadedId}/audio`,
         status: 'published',
       }),
     ]);
+    const legacyPublicList = await request(app).get('/api/v1/daily-rituals/recordings');
+    expect(legacyPublicList.status).toBe(200);
+    expect(legacyPublicList.body.data.recordings[0].id).toBe(uploadedId);
 
-    const unauthenticatedHistory = await request(app).get('/api/v1/daily-rituals/listening');
+    const unauthenticatedHistory = await request(app).get('/api/v1/daily-resonance/listening');
     expect(unauthenticatedHistory.status).toBe(401);
 
     const playbackId = 'c0d0e7f0-711e-4ad1-a71a-a447f7200001';
@@ -135,17 +138,17 @@ describe('daily recording upload and publication API', () => {
       listenedSeconds: 3,
     };
     const firstProgress = await request(app)
-      .put(`/api/v1/daily-rituals/recordings/${uploadedId}/listening`)
+      .put(`/api/v1/daily-resonance/recordings/${uploadedId}/listening`)
       .set('Authorization', `Bearer ${listenerToken}`)
       .send(progress);
     expect(firstProgress.status).toBe(200);
 
     const duplicateProgress = await request(app)
-      .put(`/api/v1/daily-rituals/recordings/${uploadedId}/listening`)
+      .put(`/api/v1/daily-resonance/recordings/${uploadedId}/listening`)
       .set('Authorization', `Bearer ${listenerToken}`)
       .send(progress);
     expect(
-      await DailyRitualListening.countDocuments({
+      await DailyResonanceListening.countDocuments({
         userId: listenerId,
         recordingId: uploadedId,
         playbackId,
@@ -153,18 +156,18 @@ describe('daily recording upload and publication API', () => {
     ).toBe(1);
 
     const belowMeaningfulThreshold = await request(app)
-      .get('/api/v1/daily-rituals/listening')
+      .get('/api/v1/daily-resonance/listening')
       .set('Authorization', `Bearer ${listenerToken}`);
     expect(belowMeaningfulThreshold.body.data.sessions[0].totalPlays).toBe(0);
 
     const resumedProgress = await request(app)
-      .put(`/api/v1/daily-rituals/recordings/${uploadedId}/listening`)
+      .put(`/api/v1/daily-resonance/recordings/${uploadedId}/listening`)
       .set('Authorization', `Bearer ${listenerToken}`)
       .send({ ...progress, positionSeconds: 4, listenedSeconds: 6 });
     expect(resumedProgress.status).toBe(200);
 
     const savedResume = await request(app)
-      .get('/api/v1/daily-rituals/listening')
+      .get('/api/v1/daily-resonance/listening')
       .set('Authorization', `Bearer ${listenerToken}`);
     expect(savedResume.body.data.sessions[0].totalPlays).toBe(1);
     expect(savedResume.body.data.sessions[0].resume).toEqual({
@@ -175,7 +178,7 @@ describe('daily recording upload and publication API', () => {
     });
 
     const forwardSeek = await request(app)
-      .put(`/api/v1/daily-rituals/recordings/${uploadedId}/listening`)
+      .put(`/api/v1/daily-resonance/recordings/${uploadedId}/listening`)
       .set('Authorization', `Bearer ${listenerToken}`)
       .send({ ...progress, positionSeconds: 10, listenedSeconds: 6 });
     expect(forwardSeek.status).toBe(400);
@@ -187,17 +190,17 @@ describe('daily recording upload and publication API', () => {
       completed: true,
     };
     const completedPlayback = await request(app)
-      .put(`/api/v1/daily-rituals/recordings/${uploadedId}/listening`)
+      .put(`/api/v1/daily-resonance/recordings/${uploadedId}/listening`)
       .set('Authorization', `Bearer ${listenerToken}`)
       .send(completion);
     expect(completedPlayback.status).toBe(200);
 
     const duplicateCompletion = await request(app)
-      .put(`/api/v1/daily-rituals/recordings/${uploadedId}/listening`)
+      .put(`/api/v1/daily-resonance/recordings/${uploadedId}/listening`)
       .set('Authorization', `Bearer ${listenerToken}`)
       .send(completion);
     expect(
-      await DailyRitualListening.countDocuments({
+      await DailyResonanceListening.countDocuments({
         userId: listenerId,
         recordingId: uploadedId,
         playbackId,
@@ -206,7 +209,7 @@ describe('daily recording upload and publication API', () => {
     ).toBe(1);
 
     const skippedCompletion = await request(app)
-      .put(`/api/v1/daily-rituals/recordings/${uploadedId}/listening`)
+      .put(`/api/v1/daily-resonance/recordings/${uploadedId}/listening`)
       .set('Authorization', `Bearer ${listenerToken}`)
       .send({
         ...completion,
@@ -216,7 +219,7 @@ describe('daily recording upload and publication API', () => {
     expect(skippedCompletion.status).toBe(400);
 
     const listeningHistory = await request(app)
-      .get('/api/v1/daily-rituals/listening')
+      .get('/api/v1/daily-resonance/listening')
       .set('Authorization', `Bearer ${listenerToken}`);
     expect(listeningHistory.status).toBe(200);
     expect(listeningHistory.body.data.sessions).toEqual([
@@ -229,7 +232,7 @@ describe('daily recording upload and publication API', () => {
     ]);
 
     const audio = await request(app)
-      .get(`/api/v1/daily-rituals/recordings/${uploadedId}/audio`)
+      .get(`/api/v1/daily-resonance/recordings/${uploadedId}/audio`)
       .set('Range', 'bytes=2-6')
       .buffer(true)
       .parse((response, callback) => {
@@ -240,6 +243,7 @@ describe('daily recording upload and publication API', () => {
 
     expect(audio.status).toBe(206);
     expect(audio.headers['content-range']).toBe(`bytes 2-6/${audioBytes.length}`);
+    expect(audio.headers['cache-control']).toContain('s-maxage=300');
     expect(audio.body).toEqual(audioBytes.subarray(2, 7));
 
     const unpublished = await request(app)
@@ -250,7 +254,7 @@ describe('daily recording upload and publication API', () => {
     expect(unpublished.status).toBe(200);
     expect(unpublished.body.data.recording.isPublished).toBe(false);
 
-    const hiddenFromPublicList = await request(app).get('/api/v1/daily-rituals/recordings');
+    const hiddenFromPublicList = await request(app).get('/api/v1/daily-resonance/recordings');
     expect(hiddenFromPublicList.body.data.recordings).toEqual([]);
   });
 });
