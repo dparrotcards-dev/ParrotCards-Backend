@@ -38,8 +38,9 @@ const corsOptions: cors.CorsOptions = {
     }
   },
   credentials: true,
-  methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Guest-Session-Id', 'X-Razorpay-Signature'],
+  methods: ['GET', 'HEAD', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'Range', 'X-Guest-Session-Id', 'X-Razorpay-Signature'],
+  exposedHeaders: ['Content-Range', 'Accept-Ranges', 'Content-Length'],
 };
 
 app.use(cors(corsOptions));

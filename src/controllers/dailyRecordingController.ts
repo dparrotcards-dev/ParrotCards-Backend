@@ -522,16 +522,41 @@ export class DailyRecordingController {
 
       const start = range?.start ?? 0;
       const end = range?.end ?? file.length - 1;
-      res.set({
+      const normalizedContentType =
+        recording.audioContentType === 'audio/mp3'
+          ? 'audio/mpeg'
+          : recording.audioContentType === 'audio/x-m4a'
+            ? 'audio/mp4'
+            : recording.audioContentType === 'audio/x-wav'
+              ? 'audio/wav'
+              : recording.audioContentType;
+
+      const headers: Record<string, string> = {
         'Accept-Ranges': 'bytes',
-        'Cache-Control': 'public, max-age=300, s-maxage=300, stale-while-revalidate=60',
-        'Content-Type': recording.audioContentType,
+        'Content-Type': normalizedContentType,
         'Content-Length': String(end - start + 1),
+        Vary: 'Origin, Range',
         'X-Content-Type-Options': 'nosniff',
-      });
+      };
 
       if (range) {
-        res.status(206).set('Content-Range', `bytes ${range.start}-${range.end}/${file.length}`);
+        // Prevent CDNs (e.g., Vercel Edge) from caching a 206 byte probe (bytes=0-1) for other byte ranges
+        headers['Cache-Control'] = 'private, max-age=300, no-transform';
+        headers['CDN-Cache-Control'] = 'no-store';
+        headers['Vercel-CDN-Cache-Control'] = 'no-store';
+        headers['Content-Range'] = `bytes ${range.start}-${range.end}/${file.length}`;
+        res.status(206).set(headers);
+      } else {
+        // Cache only in the browser (not shared CDN edge) so range and full requests never collide
+        headers['Cache-Control'] = 'private, max-age=300, no-transform';
+        headers['CDN-Cache-Control'] = 'no-store';
+        headers['Vercel-CDN-Cache-Control'] = 'no-store';
+        res.set(headers);
+      }
+
+      if (req.method === 'HEAD') {
+        res.end();
+        return;
       }
 
       const audioStream = bucket.openDownloadStream(recording.audioFileId, {

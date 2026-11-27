@@ -243,8 +243,23 @@ describe('daily recording upload and publication API', () => {
 
     expect(audio.status).toBe(206);
     expect(audio.headers['content-range']).toBe(`bytes 2-6/${audioBytes.length}`);
-    expect(audio.headers['cache-control']).toContain('s-maxage=300');
+    expect(audio.headers['cache-control']).toBe('private, max-age=300, no-transform');
+    expect(audio.headers['cdn-cache-control']).toBe('no-store');
+    expect(audio.headers['vary']).toContain('Range');
     expect(audio.body).toEqual(audioBytes.subarray(2, 7));
+
+    const fullAudio = await request(app)
+      .get(`/api/v1/daily-resonance/recordings/${uploadedId}/audio`)
+      .buffer(true)
+      .parse((response, callback) => {
+        const chunks: Buffer[] = [];
+        response.on('data', (chunk: Buffer) => chunks.push(chunk));
+        response.on('end', () => callback(null, Buffer.concat(chunks)));
+      });
+    expect(fullAudio.status).toBe(200);
+    expect(fullAudio.headers['cache-control']).toBe('private, max-age=300, no-transform');
+    expect(fullAudio.headers['cdn-cache-control']).toBe('no-store');
+    expect(fullAudio.body).toEqual(audioBytes);
 
     const unpublished = await request(app)
       .patch(`/api/v1/admin/daily-recordings/${uploadedId}/published`)
