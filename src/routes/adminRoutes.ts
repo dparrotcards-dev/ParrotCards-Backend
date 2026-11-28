@@ -3,6 +3,7 @@ import { AdminController } from '../controllers/adminController';
 import { ContactMessageController } from '../controllers/contactMessageController';
 import { DailyRecordingController, dailyRecordingUpload } from '../controllers/dailyRecordingController';
 import { requireAdmin, requireSuperAdmin } from '../middleware/authMiddleware';
+import { authRateLimiter, mediaWriteRateLimiter } from '../middleware/rateLimiter';
 
 const router = Router();
 const controller = new AdminController();
@@ -48,7 +49,7 @@ router.get('/admins', requireSuperAdmin, (req, res, next) => controller.getAdmin
 router.get('/audit-logs', requireAdmin, (req, res, next) => controller.getAuditLogs(req, res, next));
 
 // 11. Admin Password Management
-router.post('/change-password', requireAdmin, (req, res, next) => controller.changePassword(req, res, next));
+router.post('/change-password', authRateLimiter, requireAdmin, (req, res, next) => controller.changePassword(req, res, next));
 
 // 12. Cosmic Store Product Management
 router.post('/products', requireAdmin, (req, res, next) => controller.createProduct(req, res, next));
@@ -64,6 +65,7 @@ router.get('/daily-recordings', requireAdmin, (req, res, next) =>
 );
 router.post(
   '/daily-recordings',
+  mediaWriteRateLimiter,
   requireAdmin,
   dailyRecordingUpload.single('audio'),
   (req, res, next) => dailyRecordingController.uploadRecording(req, res, next)

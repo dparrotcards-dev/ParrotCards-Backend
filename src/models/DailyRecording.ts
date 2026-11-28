@@ -9,6 +9,7 @@ export interface IDailyRecording extends Document {
   audioOriginalName: string;
   audioContentType: string;
   audioSize: number;
+  durationSeconds?: number;
   createdBy: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -29,6 +30,7 @@ const DailyRecordingSchema = new Schema<IDailyRecording>(
     audioOriginalName: { type: String, required: true, maxlength: 120 },
     audioContentType: { type: String, required: true },
     audioSize: { type: Number, required: true, min: 1 },
+    durationSeconds: { type: Number, min: 0 },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   },
   { timestamps: true }

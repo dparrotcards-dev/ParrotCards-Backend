@@ -261,6 +261,19 @@ describe('daily recording upload and publication API', () => {
     expect(fullAudio.headers['cdn-cache-control']).toBe('no-store');
     expect(fullAudio.body).toEqual(audioBytes);
 
+    const versionedPrefetch = await request(app)
+      .get(`/api/v1/daily-resonance/recordings/${uploadedId}/audio?v=test-version&full=1`)
+      .buffer(true)
+      .parse((response, callback) => {
+        const chunks: Buffer[] = [];
+        response.on('data', (chunk: Buffer) => chunks.push(chunk));
+        response.on('end', () => callback(null, Buffer.concat(chunks)));
+      });
+    expect(versionedPrefetch.status).toBe(200);
+    expect(versionedPrefetch.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(versionedPrefetch.headers['cdn-cache-control']).toBe('public, max-age=31536000');
+    expect(versionedPrefetch.body).toEqual(audioBytes);
+
     const unpublished = await request(app)
       .patch(`/api/v1/admin/daily-recordings/${uploadedId}/published`)
       .set('Authorization', `Bearer ${token}`)

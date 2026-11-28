@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
 import { DailyRecording, IDailyRecording } from '../models/DailyRecording';
 import { DailyResonanceListening } from '../models/DailyResonanceListening';
+import { extractAudioDurationSeconds } from '../utils/audioDuration';
 
 const MAX_AUDIO_SIZE_BYTES = 4_470_000;
 const allowedAudioTypes = new Set([
@@ -111,6 +112,55 @@ const getAudioBucket = (): InstanceType<typeof mongoose.mongo.GridFSBucket> => {
   return new mongoose.mongo.GridFSBucket(database, { bucketName: 'daily_recordings_audio' });
 };
 
+const readGridFsAudioBuffer = (
+  audioFileId: mongoose.Types.ObjectId,
+): Promise<Buffer> =>
+  new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    const stream = getAudioBucket().openDownloadStream(audioFileId);
+    stream.on('data', (chunk: Buffer) => chunks.push(chunk));
+    stream.once('error', reject);
+    stream.once('end', () => resolve(Buffer.concat(chunks)));
+  });
+
+const ensureRecordingDurations = async (
+  recordings: Array<{
+    _id: mongoose.Types.ObjectId;
+    audioFileId?: mongoose.Types.ObjectId;
+    audioContentType?: string;
+    audioSize?: number;
+    durationSeconds?: number;
+  }>,
+): Promise<void> => {
+  const missing = recordings.filter(
+    (recording) =>
+      recording.durationSeconds === undefined &&
+      recording.audioFileId &&
+      typeof recording.audioSize === 'number' &&
+      recording.audioSize > 0 &&
+      recording.audioSize <= MAX_AUDIO_SIZE_BYTES,
+  );
+  if (missing.length === 0) return;
+
+  await Promise.all(
+    missing.map(async (recording) => {
+      if (!recording.audioFileId) return;
+      try {
+        const buffer = await readGridFsAudioBuffer(recording.audioFileId);
+        const computed = extractAudioDurationSeconds(buffer, recording.audioContentType);
+        if (computed === undefined) return;
+        recording.durationSeconds = computed;
+        await DailyRecording.updateOne(
+          { _id: recording._id, durationSeconds: { $exists: false } },
+          { $set: { durationSeconds: computed } },
+        );
+      } catch {
+        // Non-blocking fallback: client will still compute duration from the audio element
+      }
+    }),
+  );
+};
+
 const toAdminRecording = (recording: IDailyRecording) => ({
   id: recording._id.toString(),
   title: recording.title,
@@ -119,6 +169,7 @@ const toAdminRecording = (recording: IDailyRecording) => ({
   publishedAt: recording.publishedAt?.toISOString() || null,
   audioSize: recording.audioSize,
   audioOriginalName: recording.audioOriginalName,
+  ...(recording.durationSeconds !== undefined ? { durationSeconds: recording.durationSeconds } : {}),
   createdAt: recording.createdAt.toISOString(),
 });
 
@@ -131,8 +182,10 @@ export class DailyRecordingController {
     try {
       const recordings = await DailyRecording.find({ isPublished: true })
         .sort({ recordingDate: -1, publishedAt: -1 })
-        .select('title recordingDate publishedAt')
+        .select('title recordingDate publishedAt audioFileId audioContentType audioSize durationSeconds')
         .lean();
+
+      await ensureRecordingDurations(recordings);
 
       res.json({
         success: true,
@@ -144,6 +197,9 @@ export class DailyRecordingController {
             audioUrl: `/daily-resonance/recordings/${recording._id.toString()}/audio`,
             status: 'published' as const,
             publishedAt: recording.publishedAt?.toISOString() || recording.recordingDate,
+            ...(recording.durationSeconds !== undefined
+              ? { durationSeconds: recording.durationSeconds }
+              : {}),
           })),
         },
       });
@@ -172,8 +228,9 @@ export class DailyRecordingController {
         $or: [{ isPublished: true }, { _id: { $in: playbackIds } }],
       })
         .sort({ recordingDate: -1, publishedAt: -1 })
-        .select('title recordingDate isPublished')
+        .select('title recordingDate isPublished audioFileId audioContentType audioSize durationSeconds')
         .lean();
+      await ensureRecordingDurations(recordings);
       const playbacksByRecording = new Map<string, typeof playbacks>();
 
       for (const playback of playbacks) {
@@ -201,6 +258,9 @@ export class DailyRecordingController {
               audioUrl: recording.isPublished
                 ? `/daily-resonance/recordings/${recordingId}/audio`
                 : null,
+              ...(recording.durationSeconds !== undefined
+                ? { durationSeconds: recording.durationSeconds }
+                : {}),
               totalPlays: recordingPlaybacks.filter((playback) => playback.hasMeaningfulPlay).length,
               completedListens: recordingPlaybacks.filter((playback) => playback.completed).length,
               lastListenedAt: latestPlayback?.lastListenedAt.toISOString() || null,
@@ -400,6 +460,7 @@ export class DailyRecordingController {
         uploadStream.end(req.file?.buffer);
       });
 
+      const durationSeconds = extractAudioDurationSeconds(req.file.buffer, audioContentType);
       const recording = await DailyRecording.create({
         title: input.title,
         recordingDate: input.recordingDate,
@@ -409,6 +470,7 @@ export class DailyRecordingController {
         audioOriginalName: safeOriginalName,
         audioContentType,
         audioSize: req.file.size,
+        ...(durationSeconds !== undefined ? { durationSeconds } : {}),
         createdBy: new mongoose.Types.ObjectId(req.user.id),
       });
 
@@ -498,7 +560,7 @@ export class DailyRecordingController {
         _id: req.params.id,
         isPublished: true,
       })
-        .select('audioFileId audioContentType')
+        .select('audioFileId audioContentType audioSize')
         .lean();
 
       if (!recording) {
@@ -507,21 +569,27 @@ export class DailyRecordingController {
       }
 
       const bucket = getAudioBucket();
-      const file = await bucket.find({ _id: recording.audioFileId }).next();
-      if (!file) {
-        res.status(404).json({ success: false, message: 'The recording audio file is unavailable.' });
-        return;
+      let totalSize = typeof recording.audioSize === 'number' && recording.audioSize > 0
+        ? recording.audioSize
+        : 0;
+      if (!totalSize) {
+        const file = await bucket.find({ _id: recording.audioFileId }).next();
+        if (!file) {
+          res.status(404).json({ success: false, message: 'The recording audio file is unavailable.' });
+          return;
+        }
+        totalSize = file.length;
       }
 
       const rangeHeader = req.get('Range');
-      const range = rangeHeader ? parseByteRange(rangeHeader, file.length) : undefined;
+      const range = rangeHeader ? parseByteRange(rangeHeader, totalSize) : undefined;
       if (rangeHeader && !range) {
-        res.status(416).set('Content-Range', `bytes */${file.length}`).end();
+        res.status(416).set('Content-Range', `bytes */${totalSize}`).end();
         return;
       }
 
       const start = range?.start ?? 0;
-      const end = range?.end ?? file.length - 1;
+      const end = range?.end ?? totalSize - 1;
       const normalizedContentType =
         recording.audioContentType === 'audio/mp3'
           ? 'audio/mpeg'
@@ -539,13 +607,22 @@ export class DailyRecordingController {
         'X-Content-Type-Options': 'nosniff',
       };
 
+      const isImmutableFullDownload =
+        !range && req.query.full === '1' && typeof req.query.v === 'string' && req.query.v.length > 0;
+
       if (range) {
         // Prevent CDNs (e.g., Vercel Edge) from caching a 206 byte probe (bytes=0-1) for other byte ranges
         headers['Cache-Control'] = 'private, max-age=300, no-transform';
         headers['CDN-Cache-Control'] = 'no-store';
         headers['Vercel-CDN-Cache-Control'] = 'no-store';
-        headers['Content-Range'] = `bytes ${range.start}-${range.end}/${file.length}`;
+        headers['Content-Range'] = `bytes ${range.start}-${range.end}/${totalSize}`;
         res.status(206).set(headers);
+      } else if (isImmutableFullDownload) {
+        // Versioned full-file prefetch URLs (?v=...&full=1) never serve 206 probes, so Edge CDN can cache safely
+        headers['Cache-Control'] = 'public, max-age=31536000, immutable';
+        headers['CDN-Cache-Control'] = 'public, max-age=31536000';
+        headers['Vercel-CDN-Cache-Control'] = 'public, max-age=31536000';
+        res.set(headers);
       } else {
         // Cache only in the browser (not shared CDN edge) so range and full requests never collide
         headers['Cache-Control'] = 'private, max-age=300, no-transform';
@@ -563,7 +640,24 @@ export class DailyRecordingController {
         start,
         end: end + 1,
       });
-      audioStream.once('error', next);
+      const cleanupStream = () => {
+        if (!audioStream.destroyed) audioStream.destroy();
+      };
+      req.once('aborted', cleanupStream);
+      res.once('close', cleanupStream);
+      audioStream.once('error', (streamError) => {
+        cleanupStream();
+        if (!res.headersSent) {
+          next(streamError);
+          return;
+        }
+        if (!res.writableEnded) {
+          res.destroy(streamError instanceof Error ? streamError : undefined);
+        }
+      });
+      if (typeof res.flushHeaders === 'function') {
+        res.flushHeaders();
+      }
       audioStream.pipe(res);
     } catch (error) {
       next(error);

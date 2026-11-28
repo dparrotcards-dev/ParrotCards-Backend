@@ -13,6 +13,7 @@ import { seedCardDefinitions } from './utils/seedCards';
 import { seedAdminUser } from './utils/seedAdmin';
 
 export const app = express();
+app.set('trust proxy', 1);
 
 // Security headers
 app.use(
