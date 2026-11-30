@@ -6,6 +6,7 @@ import { PaymentItemType } from '../../models/PaymentOrder';
 export const PAYMENT_PRICES = {
   CARD_UNLOCK: 200, // ₹2 in paise
   DECK_PASS: 2500, // ₹25 in paise
+  SANKALP_OFFERING: 100, // ₹1 in paise
 } as const;
 
 export class RazorpayService {
@@ -31,6 +32,7 @@ export class RazorpayService {
   public getPriceForType(itemType: PaymentItemType): number {
     if (itemType === 'CARD_UNLOCK') return PAYMENT_PRICES.CARD_UNLOCK;
     if (itemType === 'DECK_PASS') return PAYMENT_PRICES.DECK_PASS;
+    if (itemType === 'SANKALP_OFFERING') return PAYMENT_PRICES.SANKALP_OFFERING;
     throw new Error(`Unsupported item type: ${itemType}`);
   }
 

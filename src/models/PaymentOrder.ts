@@ -1,6 +1,6 @@
 import mongoose, { Schema, Document } from 'mongoose';
 
-export type PaymentItemType = 'CARD_UNLOCK' | 'DECK_PASS';
+export type PaymentItemType = 'CARD_UNLOCK' | 'DECK_PASS' | 'SANKALP_OFFERING';
 export type PaymentOrderStatus = 'CREATED' | 'PAID' | 'FAILED' | 'EXPIRED';
 
 export interface IPaymentOrder extends Document {

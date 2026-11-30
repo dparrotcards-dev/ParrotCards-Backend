@@ -68,6 +68,24 @@ export interface AdminPaymentNotificationParams {
   notes?: string;
 }
 
+export interface SankalpAdminNotificationParams {
+  orderId: string;
+  paymentId: string;
+  amountRupees: number;
+  fullName: string;
+  fatherName: string;
+  gender: string;
+  gotra?: string;
+  country: string;
+  state: string;
+  city: string;
+  paidAt: Date;
+  durationSeconds?: number;
+}
+
+const escapeHtml = (value: string): string =>
+  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
 export class EmailService {
   private transporter: Transporter | null = null;
   private isConfigured = false;
@@ -376,6 +394,110 @@ ${replyText}
       console.log(`Reply Content:\n${replyText}`);
       console.log(`======================================================\n`);
       return { success: true };
+    }
+  }
+
+  /**
+   * Send a completion notice after a Sankalp payment is verified and its recording is saved.
+   */
+  public async sendSankalpCompletionNotificationToAdmin(
+    params: SankalpAdminNotificationParams,
+  ): Promise<{ success: boolean; messageId?: string; error?: string }> {
+    const adminRecipient =
+      process.env.ADMIN_EMAIL ||
+      process.env.SMTP_USER ||
+      'dparrotcards@gmail.com';
+    const fromAddress =
+      process.env.SMTP_FROM ||
+      (process.env.SMTP_USER
+        ? `"Parrot Cards Alerts" <${process.env.SMTP_USER}>`
+        : '"Parrot Cards Alerts" <alerts@parrotcards.com>');
+    const emailSubject = `Sankalp registration complete — ₹${params.amountRupees} received`;
+    const formattedDate = params.paidAt.toLocaleString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+    const adminLink = `${resolveFrontendBaseUrl()}/admin/sankalp`;
+    const rows = [
+      ['Name', params.fullName],
+      ["Father's name", params.fatherName],
+      ['Gender', params.gender],
+      ['Gotra', params.gotra || 'Not provided'],
+      ['Location', [params.city, params.state, params.country].filter(Boolean).join(', ')],
+      ['Contribution', `₹${params.amountRupees} received — paid`],
+      ['Order ID', params.orderId],
+      ['Payment ID', params.paymentId],
+      ['Paid at', formattedDate],
+      ...(params.durationSeconds !== undefined
+        ? [['Recording length', `${Math.floor(params.durationSeconds / 60)}:${String(params.durationSeconds % 60).padStart(2, '0')}`]]
+        : []),
+    ];
+    const rowsHtml = rows
+      .map(
+        ([label, value]) => `
+          <tr>
+            <td style="padding:8px 10px;color:#6B635B;border-bottom:1px solid #EEE4D5;"><strong>${escapeHtml(label)}</strong></td>
+            <td style="padding:8px 10px;color:#1A1817;border-bottom:1px solid #EEE4D5;">${escapeHtml(value)}</td>
+          </tr>`,
+      )
+      .join('');
+    const textContent = [
+      'SANKALP REGISTRATION COMPLETE',
+      `₹${params.amountRupees} received — payment verified.`,
+      '',
+      ...rows.map(([label, value]) => `${label}: ${value}`),
+      '',
+      `Admin panel: ${adminLink}`,
+    ].join('\n');
+    const htmlContent = `
+      <!DOCTYPE html>
+      <html lang="en">
+        <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>${escapeHtml(emailSubject)}</title></head>
+        <body style="margin:0;padding:28px 12px;background:#F8F5EE;font-family:Arial,sans-serif;color:#1A1817;">
+          <main style="max-width:620px;margin:0 auto;border:1px solid #E5D7C6;border-radius:18px;background:#FFFDF9;overflow:hidden;">
+            <header style="padding:22px;text-align:center;background:#F4F8EC;border-bottom:1px solid #D6E2C9;">
+              <h1 style="margin:0;font-size:21px;color:#2E4822;">Sankalp Registration Complete</h1>
+              <p style="margin:8px 0 0;color:#3C562E;font-weight:bold;">₹${params.amountRupees} received — payment verified</p>
+            </header>
+            <section style="padding:20px;">
+              <table role="presentation" style="width:100%;border-collapse:collapse;font-size:14px;">${rowsHtml}</table>
+              <p style="margin:24px 0 6px;text-align:center;">
+                <a href="${escapeHtml(adminLink)}" style="display:inline-block;padding:12px 22px;border-radius:10px;background:#3C562E;color:#fff;text-decoration:none;font-weight:bold;">Open Sankalp Admin</a>
+              </p>
+            </section>
+          </main>
+        </body>
+      </html>`;
+
+    const transporter = this.getTransporter();
+    if (!transporter) {
+      if (ENV.NODE_ENV === 'production' || process.env.VERCEL) {
+        const error = 'SMTP is not configured; Sankalp admin notification was not sent.';
+        console.error(`❌ [EMAIL SERVICE ERROR]: ${error}`);
+        return { success: false, error };
+      }
+
+      console.log(`[EMAIL SERVICE - LOCAL/LOG MODE] To: ${adminRecipient} | ${emailSubject}\n${textContent}`);
+      return { success: true };
+    }
+
+    try {
+      const info = await transporter.sendMail({
+        from: fromAddress,
+        to: adminRecipient,
+        subject: emailSubject,
+        html: htmlContent,
+        text: textContent,
+      });
+      console.log(
+        `✨ [EMAIL SERVICE]: Sankalp completion notice sent to ${adminRecipient} for Order ${params.orderId} (msgId: ${info.messageId})`,
+      );
+      return { success: true, messageId: info.messageId };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown SMTP error';
+      console.error(`❌ [EMAIL SERVICE ERROR]: Failed to send Sankalp admin email: ${message}`);
+      return { success: false, error: message };
     }
   }
 

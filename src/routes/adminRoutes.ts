@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { AdminController } from '../controllers/adminController';
 import { ContactMessageController } from '../controllers/contactMessageController';
 import { DailyRecordingController, dailyRecordingUpload } from '../controllers/dailyRecordingController';
+import { SankalpController } from '../controllers/sankalpController';
 import { requireAdmin, requireSuperAdmin } from '../middleware/authMiddleware';
 import { authRateLimiter, mediaWriteRateLimiter } from '../middleware/rateLimiter';
 
@@ -9,6 +10,7 @@ const router = Router();
 const controller = new AdminController();
 const messageController = new ContactMessageController();
 const dailyRecordingController = new DailyRecordingController();
+const sankalpController = new SankalpController();
 
 // 1. Overview Dashboard Metrics
 router.get('/stats', requireAdmin, (req, res, next) => controller.getDashboardStats(req, res, next));
@@ -75,6 +77,14 @@ router.patch('/daily-recordings/:id/published', requireAdmin, (req, res, next) =
 );
 router.put('/daily-recordings/:id', requireAdmin, (req, res, next) =>
   dailyRecordingController.updateRecordingMetadata(req, res, next)
+);
+
+// Paid Sankalp registrations and their submitted mantra recordings
+router.get('/sankalp', requireAdmin, (req, res, next) =>
+  sankalpController.getAdminRegistrations(req, res, next)
+);
+router.get('/sankalp/:id/recording', requireAdmin, (req, res, next) =>
+  sankalpController.streamAdminRecording(req, res, next)
 );
 
 // 13. Store Orders Management
