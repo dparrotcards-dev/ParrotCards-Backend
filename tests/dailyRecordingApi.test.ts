@@ -55,6 +55,14 @@ describe('daily recording upload and publication API', () => {
     expect(response.status).toBe(401);
   });
 
+  it('requires an administrator before deleting a recording', async () => {
+    const response = await request(app).delete(
+      `/api/v1/admin/daily-recordings/${new mongoose.Types.ObjectId().toString()}`,
+    );
+
+    expect(response.status).toBe(401);
+  });
+
   it('rejects unsupported media types and files above the upload limit', async () => {
     const date = new Date().toISOString().slice(0, 10);
     const unsupported = await request(app)
@@ -284,5 +292,41 @@ describe('daily recording upload and publication API', () => {
 
     const hiddenFromPublicList = await request(app).get('/api/v1/daily-resonance/recordings');
     expect(hiddenFromPublicList.body.data.recordings).toEqual([]);
+
+    const savedRecording = await DailyRecording.findById(uploadedId).select('audioFileId');
+    if (!savedRecording) {
+      throw new Error('Expected the uploaded recording to exist before deletion.');
+    }
+    expect(
+      await DailyResonanceListening.countDocuments({ recordingId: uploadedId }),
+    ).toBeGreaterThan(0);
+
+    const deleted = await request(app)
+      .delete(`/api/v1/admin/daily-recordings/${uploadedId}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.message).toBe('Daily recording and its audio were deleted.');
+    expect(await DailyRecording.findById(uploadedId)).toBeNull();
+    expect(await DailyResonanceListening.countDocuments({ recordingId: uploadedId })).toBe(0);
+
+    const database = mongoose.connection.db;
+    if (!database) {
+      throw new Error('The test database connection was lost before checking audio cleanup.');
+    }
+    const bucket = new mongoose.mongo.GridFSBucket(database, {
+      bucketName: 'daily_recordings_audio',
+    });
+    expect(await bucket.find({ _id: savedRecording.audioFileId }).hasNext()).toBe(false);
+
+    const deletedAudio = await request(app).get(
+      `/api/v1/daily-resonance/recordings/${uploadedId}/audio`,
+    );
+    expect(deletedAudio.status).toBe(404);
+
+    const repeatedDelete = await request(app)
+      .delete(`/api/v1/admin/daily-recordings/${uploadedId}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(repeatedDelete.status).toBe(404);
   });
 });

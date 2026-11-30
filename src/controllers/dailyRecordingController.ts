@@ -550,6 +550,41 @@ export class DailyRecordingController {
     }
   }
 
+  public async deleteRecording(
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        res.status(400).json({ success: false, message: 'Invalid recording reference.' });
+        return;
+      }
+
+      const recording = await DailyRecording.findById(req.params.id);
+      if (!recording) {
+        res.status(404).json({ success: false, message: 'Daily recording was not found.' });
+        return;
+      }
+
+      const bucket = getAudioBucket();
+      const audioFile = await bucket.find({ _id: recording.audioFileId }).limit(1).next();
+      if (audioFile) {
+        await bucket.delete(recording.audioFileId);
+      }
+
+      await DailyResonanceListening.deleteMany({ recordingId: recording._id });
+      await recording.deleteOne();
+
+      res.json({
+        success: true,
+        message: 'Daily recording and its audio were deleted.',
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   public async streamPublishedAudio(
     req: AuthenticatedRequest,
     res: Response,

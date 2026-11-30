@@ -78,6 +78,9 @@ router.patch('/daily-recordings/:id/published', requireAdmin, (req, res, next) =
 router.put('/daily-recordings/:id', requireAdmin, (req, res, next) =>
   dailyRecordingController.updateRecordingMetadata(req, res, next)
 );
+router.delete('/daily-recordings/:id', requireAdmin, (req, res, next) =>
+  dailyRecordingController.deleteRecording(req, res, next)
+);
 
 // Paid Sankalp registrations and their submitted mantra recordings
 router.get('/sankalp', requireAdmin, (req, res, next) =>
