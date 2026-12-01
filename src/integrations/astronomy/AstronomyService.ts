@@ -88,9 +88,12 @@ export class AstronomyService {
   ): Promise<IAstronomicalCalculation> {
     const utcDateTime = this.computeUtcDate(birthInput.date, birthInput.time, birthInput.timezone);
 
-    // Check if valid calculation already exists for this profile with same inputs
+    // Check if valid calculation already exists for this profile with same inputs (ignore stale mock fallbacks when real engine is active)
     const existing = await AstronomicalCalculation.findOne({
       profileId,
+      ...(this.primaryProvider.name !== 'local_verified_mock'
+        ? { provider: { $ne: 'local_verified_mock' } }
+        : {}),
       'inputSnapshot.date': birthInput.date,
       'inputSnapshot.time': birthInput.time,
       'inputSnapshot.latitude': birthInput.latitude,
