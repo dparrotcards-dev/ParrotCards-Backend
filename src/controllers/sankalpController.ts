@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { ENV } from '../config/env';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
 import { PAYMENT_PRICES, RazorpayService } from '../integrations/payments/RazorpayService';
-import { SankalpRegistration } from '../models/SankalpRegistration';
+import { ISankalpRegistration, SankalpRegistration } from '../models/SankalpRegistration';
 import { emailService } from '../services/emailService';
 
 const MAX_SANKALP_AUDIO_BYTES = 4_470_000;
@@ -57,6 +57,88 @@ const adminSankalpListSchema = z.object({
 
 export class SankalpController {
   private razorpayService = new RazorpayService();
+
+  private extractUserIdentity(req: AuthenticatedRequest): {
+    userId?: mongoose.Types.ObjectId;
+    userEmail?: string;
+    identityFilters: Array<Record<string, unknown>>;
+  } {
+    const userId =
+      req.user?.id && mongoose.Types.ObjectId.isValid(req.user.id)
+        ? new mongoose.Types.ObjectId(req.user.id)
+        : undefined;
+    const userEmail =
+      typeof req.user?.email === 'string' && req.user.email.trim()
+        ? req.user.email.trim().toLowerCase()
+        : undefined;
+
+    const identityFilters: Array<Record<string, unknown>> = [];
+    if (userId) identityFilters.push({ userId });
+    if (userEmail) identityFilters.push({ userEmail });
+
+    return { userId, userEmail, identityFilters };
+  }
+
+  private async findOrReconcilePaidRegistration(
+    identity: ReturnType<SankalpController['extractUserIdentity']>,
+  ): Promise<ISankalpRegistration | null> {
+    if (identity.identityFilters.length === 0) {
+      return null;
+    }
+
+    const paidDoc = await SankalpRegistration.findOne({
+      $or: identity.identityFilters,
+      status: 'PAID',
+    })
+      .select('_id orderId razorpayPaymentId amountPaise paidAt userId userEmail')
+      .sort({ paidAt: -1 });
+
+    if (paidDoc) {
+      let dirty = false;
+      if (!paidDoc.userId && identity.userId) {
+        paidDoc.userId = identity.userId;
+        dirty = true;
+      }
+      if (!paidDoc.userEmail && identity.userEmail) {
+        paidDoc.userEmail = identity.userEmail;
+        dirty = true;
+      }
+      if (dirty) {
+        await paidDoc.save();
+      }
+      return paidDoc;
+    }
+
+    const pendingCandidates = await SankalpRegistration.find({
+      $or: identity.identityFilters,
+      status: 'CREATED',
+    })
+      .select('_id orderId razorpayOrderId razorpayPaymentId amountPaise paidAt userId userEmail')
+      .sort({ createdAt: -1 })
+      .limit(5);
+
+    for (const candidate of pendingCandidates) {
+      const captured = await this.razorpayService.findCapturedPaymentForOrder(
+        candidate.razorpayOrderId,
+        PAYMENT_PRICES.SANKALP_OFFERING,
+      );
+      if (!captured) continue;
+
+      candidate.status = 'PAID';
+      candidate.razorpayPaymentId = captured.paymentId;
+      candidate.paidAt = candidate.paidAt || captured.paidAt;
+      if (!candidate.userId && identity.userId) {
+        candidate.userId = identity.userId;
+      }
+      if (!candidate.userEmail && (identity.userEmail || captured.email)) {
+        candidate.userEmail = identity.userEmail || captured.email;
+      }
+      await candidate.save();
+      return candidate;
+    }
+
+    return null;
+  }
 
   public async getAdminRegistrations(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
@@ -134,19 +216,8 @@ export class SankalpController {
 
   public async getMyStatus(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
-      const rawUserId = req.user?.id;
-      if (!rawUserId || !mongoose.Types.ObjectId.isValid(rawUserId)) {
-        res.json({ success: true, data: { hasPaid: false, paidAt: null } });
-        return;
-      }
-
-      const paidDoc = await SankalpRegistration.findOne({
-        userId: new mongoose.Types.ObjectId(rawUserId),
-        status: 'PAID',
-      })
-        .select('_id paidAt')
-        .sort({ paidAt: -1 })
-        .lean();
+      const identity = this.extractUserIdentity(req);
+      const paidDoc = await this.findOrReconcilePaidRegistration(identity);
 
       res.json({
         success: true,
@@ -163,32 +234,24 @@ export class SankalpController {
   public async createOrder(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
       const parsed = createSankalpOrderSchema.parse(req.body);
+      const identity = this.extractUserIdentity(req);
 
-      const userId =
-        req.user?.id && mongoose.Types.ObjectId.isValid(req.user.id)
-          ? new mongoose.Types.ObjectId(req.user.id)
-          : undefined;
-
-      // Never create duplicate details/order for a user who has already completed the ₹1 Sankalp
-      if (userId) {
-        const existingPaid = await SankalpRegistration.findOne({ userId, status: 'PAID' })
-          .select('_id orderId razorpayPaymentId amountPaise paidAt')
-          .lean();
-        if (existingPaid) {
-          res.json({
-            success: true,
-            message: 'Sankalp already completed for this account.',
-            data: {
-              alreadyPaid: true,
-              sankalpId: String(existingPaid._id),
-              orderId: existingPaid.orderId,
-              razorpayPaymentId: existingPaid.razorpayPaymentId,
-              amountRupees: existingPaid.amountPaise / 100,
-              paidAt: existingPaid.paidAt,
-            },
-          });
-          return;
-        }
+      // Never create duplicate details/order for a user/Gmail that has already completed the ₹1 Sankalp
+      const existingPaid = await this.findOrReconcilePaidRegistration(identity);
+      if (existingPaid) {
+        res.json({
+          success: true,
+          message: 'Sankalp already completed for this account.',
+          data: {
+            alreadyPaid: true,
+            sankalpId: String(existingPaid._id),
+            orderId: existingPaid.orderId,
+            razorpayPaymentId: existingPaid.razorpayPaymentId,
+            amountRupees: existingPaid.amountPaise / 100,
+            paidAt: existingPaid.paidAt,
+          },
+        });
+        return;
       }
       const serverAmountPaise = PAYMENT_PRICES.SANKALP_OFFERING; // Always ₹1 (100 paise) server-side
       const internalOrderId = `snk_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
@@ -203,12 +266,14 @@ export class SankalpController {
           fullName: parsed.fullName,
           city: parsed.city,
           state: parsed.state,
+          ...(identity.userEmail ? { userEmail: identity.userEmail } : {}),
         },
         serverAmountPaise,
       );
 
       const registration = await SankalpRegistration.create({
-        userId,
+        userId: identity.userId,
+        userEmail: identity.userEmail,
         orderId: internalOrderId,
         razorpayOrderId: rzpOrder.id,
         guestSessionId,
@@ -319,11 +384,21 @@ export class SankalpController {
         throw notFoundErr;
       }
 
-      if (!registration.userId && req.user?.id && mongoose.Types.ObjectId.isValid(req.user.id)) {
-        registration.userId = new mongoose.Types.ObjectId(req.user.id);
+      const identity = this.extractUserIdentity(req);
+      let backfilledIdentity = false;
+      if (!registration.userId && identity.userId) {
+        registration.userId = identity.userId;
+        backfilledIdentity = true;
+      }
+      if (!registration.userEmail && identity.userEmail) {
+        registration.userEmail = identity.userEmail;
+        backfilledIdentity = true;
       }
 
       if (registration.status === 'PAID') {
+        if (backfilledIdentity) {
+          await registration.save();
+        }
         res.json({
           success: true,
           message: 'आपका संकल्प एवं ₹1 सहयोग पहले ही सफलतापूर्वक समर्पित हो चुका है।',

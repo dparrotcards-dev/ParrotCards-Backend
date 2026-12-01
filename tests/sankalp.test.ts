@@ -221,12 +221,81 @@ describe('Sankalp ₹1 registration & Razorpay verification API', () => {
 
     const existingReg = await SankalpRegistration.findById(sankalpId).lean();
     expect(existingReg).toBeTruthy();
+    expect(existingReg?.userEmail).toBe('user@example.test');
     const regCount = await SankalpRegistration.countDocuments({
       userId: existingReg?.userId,
     });
     expect(regCount).toBe(1);
 
+    // Different userId with same normalized email also gets hasPaid: true and alreadyPaid: true
+    const sameEmailToken = jwt.sign(
+      { id: '660000000000000000000098', email: 'User@Example.TEST', role: 'user' },
+      ENV.JWT_SECRET,
+    );
+    const sameEmailStatus = await request(app)
+      .get('/api/v1/sankalp/status')
+      .set('Authorization', `Bearer ${sameEmailToken}`);
+    expect(sameEmailStatus.status).toBe(200);
+    expect(sameEmailStatus.body.data.hasPaid).toBe(true);
+
+    const sameEmailOrderRes = await request(app)
+      .post('/api/v1/sankalp/create-order')
+      .set('Authorization', `Bearer ${sameEmailToken}`)
+      .send({
+        fullName: 'Duplicate Email Attempt',
+        fatherName: 'Sample Father',
+        gender: 'पुरुष',
+        gotra: 'Kashyap',
+        country: 'भारत',
+        state: 'राजस्थान',
+        city: 'Jaipur',
+      });
+    expect(sameEmailOrderRes.status).toBe(200);
+    expect(sameEmailOrderRes.body.data.alreadyPaid).toBe(true);
+    expect(createOrderSpy.mock.calls.length).toBe(callsBeforeRepeat);
+
     createOrderSpy.mockRestore();
+  });
+
+  it('reconciles a CREATED order to PAID when Razorpay has a captured payment', async () => {
+    const reconcileToken = jwt.sign(
+      { id: '660000000000000000000077', email: 'reconcile@example.test', role: 'user' },
+      ENV.JWT_SECRET,
+    );
+    await SankalpRegistration.create({
+      userEmail: 'reconcile@example.test',
+      orderId: 'snk_reconcile_100',
+      razorpayOrderId: 'order_reconcile_100',
+      fullName: 'Reconcile Seeker',
+      fatherName: 'Sample Father',
+      gender: 'पुरुष',
+      country: 'भारत',
+      state: 'राजस्थान',
+      city: 'Jaipur',
+      amountPaise: 100,
+      currency: 'INR',
+      status: 'CREATED',
+    });
+
+    const spy = vi
+      .spyOn(RazorpayService.prototype, 'findCapturedPaymentForOrder')
+      .mockResolvedValue({
+        paymentId: 'pay_reconciled_100',
+        paidAt: new Date('2026-12-01T07:00:00Z'),
+        email: 'reconcile@example.test',
+      });
+
+    const statusRes = await request(app)
+      .get('/api/v1/sankalp/status')
+      .set('Authorization', `Bearer ${reconcileToken}`);
+    expect(statusRes.status).toBe(200);
+    expect(statusRes.body.data.hasPaid).toBe(true);
+
+    const updatedDoc = await SankalpRegistration.findOne({ orderId: 'snk_reconcile_100' }).lean();
+    expect(updatedDoc?.status).toBe('PAID');
+    expect(updatedDoc?.razorpayPaymentId).toBe('pay_reconciled_100');
+
+    spy.mockRestore();
   });
 
   it('rejects incomplete Sankalp details with 400 validation error', async () => {

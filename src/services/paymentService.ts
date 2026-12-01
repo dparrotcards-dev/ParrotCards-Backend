@@ -7,6 +7,7 @@ import { CardUnlock } from '../models/CardUnlock';
 import { CardDefinition } from '../models/CardDefinition';
 import { DeckPass } from '../models/DeckPass';
 import { WebhookEvent } from '../models/WebhookEvent';
+import { SankalpRegistration } from '../models/SankalpRegistration';
 import { User } from '../models/User';
 import { RazorpayService, PAYMENT_PRICES } from '../integrations/payments/RazorpayService';
 import { EntitlementService, FREE_CARD_KEYS } from './entitlementService';
@@ -304,6 +305,18 @@ export class PaymentService {
             'webhook_verified',
             true
           );
+        }
+
+        const sankalp = await SankalpRegistration.findOne({ razorpayOrderId: rzpOrderId });
+        if (sankalp && sankalp.status !== 'PAID') {
+          sankalp.status = 'PAID';
+          sankalp.razorpayPaymentId = rzpPaymentId;
+          sankalp.razorpaySignature = 'webhook_verified';
+          sankalp.paidAt = sankalp.paidAt || new Date();
+          if (!sankalp.userEmail && typeof paymentEntity?.email === 'string' && paymentEntity.email.trim()) {
+            sankalp.userEmail = paymentEntity.email.trim().toLowerCase();
+          }
+          await sankalp.save();
         }
       }
     }

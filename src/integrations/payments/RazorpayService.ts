@@ -138,4 +138,36 @@ export class RazorpayService {
       return false;
     }
   }
+
+  /**
+   * Query Razorpay for a captured payment on a given order ID (used to reconcile missed client verify calls).
+   */
+  public async findCapturedPaymentForOrder(
+    razorpayOrderId: string,
+    minAmountPaise = 100
+  ): Promise<{ paymentId: string; paidAt: Date; email?: string } | null> {
+    const isTestEnv = process.env.NODE_ENV === 'test' || ENV.NODE_ENV === 'test';
+    if (isTestEnv || razorpayOrderId.startsWith('order_sim_') || !this.keyId || !this.keySecret) {
+      return null;
+    }
+
+    try {
+      const response = await this.razorpay.orders.fetchPayments(razorpayOrderId);
+      const captured = response?.items?.find(
+        (item: any) => item?.status === 'captured' && Number(item?.amount || 0) >= minAmountPaise
+      );
+      if (!captured?.id) {
+        return null;
+      }
+
+      const paidAt = captured.created_at ? new Date(Number(captured.created_at) * 1000) : new Date();
+      const email = typeof captured.email === 'string' && captured.email.trim()
+        ? captured.email.trim().toLowerCase()
+        : undefined;
+
+      return { paymentId: String(captured.id), paidAt, email };
+    } catch {
+      return null;
+    }
+  }
 }
