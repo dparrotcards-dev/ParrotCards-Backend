@@ -20,7 +20,7 @@ describe('Sankalp ₹1 registration & Razorpay verification API', () => {
     ENV.JWT_SECRET,
   );
   const userToken = jwt.sign(
-    { id: 'sankalp-user-test', email: 'user@example.test', role: 'user' },
+    { id: '660000000000000000000099', email: 'user@example.test', role: 'user' },
     ENV.JWT_SECRET,
   );
 
@@ -195,6 +195,12 @@ describe('Sankalp ₹1 registration & Razorpay verification API', () => {
       });
     expect(repeatVerify.status).toBe(200);
 
+    const statusRes = await request(app)
+      .get('/api/v1/sankalp/status')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(statusRes.status).toBe(200);
+    expect(statusRes.body.data.hasPaid).toBe(true);
+
     createOrderSpy.mockRestore();
   });
 
@@ -213,7 +219,8 @@ describe('Sankalp ₹1 registration & Razorpay verification API', () => {
     expect(res.status).toBe(400);
   });
 
-  it('requires authentication for Sankalp orders, payment verification, and recording submission', async () => {
+  it('requires authentication for Sankalp status, orders, payment verification, and recording submission', async () => {
+    const unauthenticatedStatus = await request(app).get('/api/v1/sankalp/status');
     const unauthenticatedOrder = await request(app)
       .post('/api/v1/sankalp/create-order')
       .send({});
@@ -224,6 +231,7 @@ describe('Sankalp ₹1 registration & Razorpay verification API', () => {
       .post('/api/v1/sankalp/recording')
       .field('sankalpId', 'snk_test');
 
+    expect(unauthenticatedStatus.status).toBe(401);
     expect(unauthenticatedOrder.status).toBe(401);
     expect(unauthenticatedVerification.status).toBe(401);
     expect(unauthenticatedRecording.status).toBe(401);

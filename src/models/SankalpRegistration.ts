@@ -3,6 +3,7 @@ import mongoose, { Document, Schema } from 'mongoose';
 export type SankalpStatus = 'CREATED' | 'PAID' | 'FAILED';
 
 export interface ISankalpRegistration extends Document {
+  userId?: mongoose.Types.ObjectId;
   orderId: string;
   razorpayOrderId: string;
   razorpayPaymentId?: string;
@@ -29,6 +30,7 @@ export interface ISankalpRegistration extends Document {
 
 const SankalpRegistrationSchema = new Schema<ISankalpRegistration>(
   {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
     orderId: { type: String, required: true, unique: true, index: true },
     razorpayOrderId: { type: String, required: true, unique: true, index: true },
     razorpayPaymentId: { type: String, index: true },

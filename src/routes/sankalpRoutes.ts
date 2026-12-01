@@ -6,6 +6,10 @@ import { paymentRateLimiter } from '../middleware/rateLimiter';
 const router = Router();
 const controller = new SankalpController();
 
+router.get('/status', requireAuth, (req, res, next) =>
+  controller.getMyStatus(req, res, next),
+);
+
 router.post(
   '/create-order',
   paymentRateLimiter,

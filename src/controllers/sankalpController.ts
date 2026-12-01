@@ -1,8 +1,10 @@
 import crypto from 'crypto';
 import { NextFunction, Request, Response } from 'express';
+import mongoose from 'mongoose';
 import multer from 'multer';
 import { z } from 'zod';
 import { ENV } from '../config/env';
+import { AuthenticatedRequest } from '../middleware/authMiddleware';
 import { PAYMENT_PRICES, RazorpayService } from '../integrations/payments/RazorpayService';
 import { SankalpRegistration } from '../models/SankalpRegistration';
 import { emailService } from '../services/emailService';
@@ -130,13 +132,45 @@ export class SankalpController {
     }
   }
 
-  public async createOrder(req: Request, res: Response, next: NextFunction): Promise<void> {
+  public async getMyStatus(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const rawUserId = req.user?.id;
+      if (!rawUserId || !mongoose.Types.ObjectId.isValid(rawUserId)) {
+        res.json({ success: true, data: { hasPaid: false, paidAt: null } });
+        return;
+      }
+
+      const paidDoc = await SankalpRegistration.findOne({
+        userId: new mongoose.Types.ObjectId(rawUserId),
+        status: 'PAID',
+      })
+        .select('_id paidAt')
+        .sort({ paidAt: -1 })
+        .lean();
+
+      res.json({
+        success: true,
+        data: {
+          hasPaid: Boolean(paidDoc),
+          paidAt: paidDoc?.paidAt?.toISOString() || null,
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public async createOrder(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
       const parsed = createSankalpOrderSchema.parse(req.body);
       const serverAmountPaise = PAYMENT_PRICES.SANKALP_OFFERING; // Always ₹1 (100 paise) server-side
       const internalOrderId = `snk_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
       const guestSessionHeader = req.headers['x-guest-session-id'];
       const guestSessionId = typeof guestSessionHeader === 'string' ? guestSessionHeader.slice(0, 120) : undefined;
+      const userId =
+        req.user?.id && mongoose.Types.ObjectId.isValid(req.user.id)
+          ? new mongoose.Types.ObjectId(req.user.id)
+          : undefined;
 
       const rzpOrder = await this.razorpayService.createOrder(
         internalOrderId,
@@ -151,6 +185,7 @@ export class SankalpController {
       );
 
       const registration = await SankalpRegistration.create({
+        userId,
         orderId: internalOrderId,
         razorpayOrderId: rzpOrder.id,
         guestSessionId,
@@ -251,7 +286,7 @@ export class SankalpController {
     }
   }
 
-  public async verifyPayment(req: Request, res: Response, next: NextFunction): Promise<void> {
+  public async verifyPayment(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
       const parsed = verifySankalpPaymentSchema.parse(req.body);
       const registration = await SankalpRegistration.findById(parsed.sankalpId);
@@ -259,6 +294,10 @@ export class SankalpController {
       if (!registration || registration.razorpayOrderId !== parsed.razorpayOrderId) {
         const notFoundErr = Object.assign(new Error('Sankalp payment order not found.'), { statusCode: 404 });
         throw notFoundErr;
+      }
+
+      if (!registration.userId && req.user?.id && mongoose.Types.ObjectId.isValid(req.user.id)) {
+        registration.userId = new mongoose.Types.ObjectId(req.user.id);
       }
 
       if (registration.status === 'PAID') {
