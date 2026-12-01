@@ -163,14 +163,37 @@ export class SankalpController {
   public async createOrder(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
       const parsed = createSankalpOrderSchema.parse(req.body);
-      const serverAmountPaise = PAYMENT_PRICES.SANKALP_OFFERING; // Always ₹1 (100 paise) server-side
-      const internalOrderId = `snk_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
-      const guestSessionHeader = req.headers['x-guest-session-id'];
-      const guestSessionId = typeof guestSessionHeader === 'string' ? guestSessionHeader.slice(0, 120) : undefined;
+
       const userId =
         req.user?.id && mongoose.Types.ObjectId.isValid(req.user.id)
           ? new mongoose.Types.ObjectId(req.user.id)
           : undefined;
+
+      // Never create duplicate details/order for a user who has already completed the ₹1 Sankalp
+      if (userId) {
+        const existingPaid = await SankalpRegistration.findOne({ userId, status: 'PAID' })
+          .select('_id orderId razorpayPaymentId amountPaise paidAt')
+          .lean();
+        if (existingPaid) {
+          res.json({
+            success: true,
+            message: 'Sankalp already completed for this account.',
+            data: {
+              alreadyPaid: true,
+              sankalpId: String(existingPaid._id),
+              orderId: existingPaid.orderId,
+              razorpayPaymentId: existingPaid.razorpayPaymentId,
+              amountRupees: existingPaid.amountPaise / 100,
+              paidAt: existingPaid.paidAt,
+            },
+          });
+          return;
+        }
+      }
+      const serverAmountPaise = PAYMENT_PRICES.SANKALP_OFFERING; // Always ₹1 (100 paise) server-side
+      const internalOrderId = `snk_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+      const guestSessionHeader = req.headers['x-guest-session-id'];
+      const guestSessionId = typeof guestSessionHeader === 'string' ? guestSessionHeader.slice(0, 120) : undefined;
 
       const rzpOrder = await this.razorpayService.createOrder(
         internalOrderId,

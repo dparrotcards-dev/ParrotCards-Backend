@@ -201,6 +201,31 @@ describe('Sankalp ₹1 registration & Razorpay verification API', () => {
     expect(statusRes.status).toBe(200);
     expect(statusRes.body.data.hasPaid).toBe(true);
 
+    const callsBeforeRepeat = createOrderSpy.mock.calls.length;
+    const repeatOrderRes = await request(app)
+      .post('/api/v1/sankalp/create-order')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({
+        fullName: 'Duplicate Attempt User',
+        fatherName: 'Sample Father',
+        gender: 'पुरुष',
+        gotra: 'Kashyap',
+        country: 'भारत',
+        state: 'राजस्थान',
+        city: 'Jaipur',
+      });
+    expect(repeatOrderRes.status).toBe(200);
+    expect(repeatOrderRes.body.data.alreadyPaid).toBe(true);
+    expect(repeatOrderRes.body.data.sankalpId).toBe(sankalpId);
+    expect(createOrderSpy.mock.calls.length).toBe(callsBeforeRepeat);
+
+    const existingReg = await SankalpRegistration.findById(sankalpId).lean();
+    expect(existingReg).toBeTruthy();
+    const regCount = await SankalpRegistration.countDocuments({
+      userId: existingReg?.userId,
+    });
+    expect(regCount).toBe(1);
+
     createOrderSpy.mockRestore();
   });
 
