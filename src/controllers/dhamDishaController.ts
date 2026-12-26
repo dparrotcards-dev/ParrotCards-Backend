@@ -3,7 +3,22 @@ import mongoose from 'mongoose';
 import { z } from 'zod';
 import { DhamAlignment } from '../models/DhamAlignment';
 import { DhamListeningLog } from '../models/DhamListeningLog';
+import { BirthProfile } from '../models/BirthProfile';
+import { AstronomicalCalculation } from '../models/AstronomicalCalculation';
+import { PyJHoraProvider } from '../integrations/astronomy/PyJHoraProvider';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
+
+const pyjhoraProvider = new PyJHoraProvider();
+
+const calculateSchema = z.object({
+  name: z.string().trim().min(1).max(120).default('Seeker'),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  time: z.string().min(4).max(10),
+  place: z.string().trim().min(1).max(300),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  timezone: z.number().min(-12).max(14),
+});
 
 const recordAlignmentSchema = z.object({
   entityId: z.string().trim().min(1).max(80),
@@ -177,6 +192,104 @@ export class DhamDishaController {
           recordingId: parsed.data.recordingId,
           playedSeconds: Math.min(updated.playedSeconds, 1800),
           minutesCredited: Math.floor(Math.min(updated.playedSeconds, 1500) / 60),
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public async getMyHoroscope(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const identity = getIdentityFilter(req);
+      if (!identity) {
+        res.status(404).json({ success: false, message: 'No saved birth profile found' });
+        return;
+      }
+
+      const profile = await BirthProfile.findOne(identity).sort({ createdAt: -1 }).lean();
+      if (!profile) {
+        res.status(404).json({ success: false, message: 'No saved birth profile found' });
+        return;
+      }
+
+      let calc = await AstronomicalCalculation.findOne({
+        profileId: profile._id,
+        provider: 'pyjhora',
+      })
+        .sort({ calculatedAt: -1 })
+        .lean();
+
+      let rawHoroscope: Record<string, any> | null = calc?.rawHoroscope || null;
+      let calculationVersion = calc?.calculationVersion || 'pyjhora';
+
+      if (!rawHoroscope || Object.keys(rawHoroscope).length === 0) {
+        const fresh = await pyjhoraProvider.calculateHoroscope({
+          name: profile.name,
+          gender: profile.gender,
+          date: profile.dateOfBirth,
+          time: profile.timeOfBirth,
+          place: profile.place,
+          latitude: profile.latitude,
+          longitude: profile.longitude,
+          timezone: profile.timezone,
+        });
+        rawHoroscope = fresh.rawHoroscope;
+        calculationVersion = fresh.calculationVersion;
+      }
+
+      res.json({
+        success: true,
+        data: {
+          who: {
+            name: profile.name,
+            date: profile.dateOfBirth,
+            time: profile.timeOfBirth,
+            place: profile.place,
+            latitude: profile.latitude,
+            longitude: profile.longitude,
+            timezone: profile.timezone,
+          },
+          provider: 'pyjhora',
+          calculationVersion,
+          rawHoroscope,
+          parsedPoints: calc?.parsedPoints || {},
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public async calculateHoroscope(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const parsed = calculateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          success: false,
+          message: 'Invalid birth details',
+          errors: parsed.error.flatten().fieldErrors,
+        });
+        return;
+      }
+
+      const fresh = await pyjhoraProvider.calculateHoroscope({
+        name: parsed.data.name,
+        date: parsed.data.date,
+        time: parsed.data.time,
+        place: parsed.data.place,
+        latitude: parsed.data.latitude,
+        longitude: parsed.data.longitude,
+        timezone: parsed.data.timezone,
+      });
+
+      res.json({
+        success: true,
+        data: {
+          who: parsed.data,
+          provider: fresh.providerName,
+          calculationVersion: fresh.calculationVersion,
+          rawHoroscope: fresh.rawHoroscope,
         },
       });
     } catch (err) {
