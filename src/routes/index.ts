@@ -14,6 +14,7 @@ import storeRoutes from './storeRoutes';
 import contactRoutes from './contactRoutes';
 import dailyResonanceRoutes from './dailyResonanceRoutes';
 import sankalpRoutes from './sankalpRoutes';
+import dhamDishaRoutes from './dhamDishaRoutes';
 
 const router = Router();
 
@@ -33,6 +34,7 @@ router.use('/contact', contactRoutes);
 router.use('/daily-resonance', dailyResonanceRoutes);
 router.use('/daily-rituals', dailyResonanceRoutes);
 router.use('/sankalp', sankalpRoutes);
+router.use('/dham-disha', dhamDishaRoutes);
 
 // Health check endpoint
 router.get('/health', (req, res) => {
